@@ -22,10 +22,10 @@
 
 ```mermaid
 flowchart LR
-    Local["本地任务分支编码<br/>npm run verify 客观核验"] -->|Exit 0 自动触发| GitPush["git commit & push<br/>gh pr create 自动建 PR"]
-    GitPush --> GHA["GitHub Actions CI<br/>(.github/workflows/ci.yml)<br/>类型检查 + 静态构建 + 客观门禁"]
-    GHA -->|CI Green 零人工复审| AutoMerge["自动 Squash Merge 入 main<br/>并自动删除临时分支"]
-    AutoMerge -->|Git Webhook / CI CD| Deploy["自动构建与部署上线<br/>阶段一：Cloudflare Pages 自动发布<br/>阶段二：腾讯云 COS+CDN 同步"]
+    Local["本地任务分支编码<br/>npm run verify 客观核验"] -->|Exit 0 自动触发| GitPush["git commit & push<br/>gh pr create + gh pr merge --auto"]
+    GitPush --> GHA["GitHub Actions CI<br/>(.github/workflows/ci.yml · Job: verify)<br/>类型检查 + 静态构建 + 客观门禁"]
+    GHA -->|CI Green 服务端自动执行| AutoMerge["自动 Squash Merge 入 main<br/>并自动删除临时分支"]
+    AutoMerge -->|GitHub Actions 免密直发| Deploy["自动 Deploy 上线<br/>开发期：GitHub Pages 零配置实时预览<br/>正式期：Cloudflare Pages / 腾讯云平滑切换"]
 ```
 
 > **反内耗执行原则**：所有质量要求（类型安全、首屏 `<50KB`、零境外阻塞资源、物理隔离、零死链、草稿不泄露、免责声明存在性）全部编码进 `scripts/verify-build.mjs`。**只要 `npm run verify` 和 GitHub Actions CI 绿灯，立即合并，绝不引入“审查 Agent”做主观挑刺或反复核验对抗。**
@@ -158,27 +158,27 @@ flowchart TD
 
 ## 四、分任务详细实施规格与客观验收标准
 
-### T01：Astro 静态底座、单点配置 `site.ts`、基础核验脚本与 GitHub Actions CI
-- **前置依赖**：无（首个执行任务，同步完成远端 GitHub 仓库绑定与 `auto-merge` 启用）
+### T01：Astro 静态底座、单点配置 `site.ts`、基础核验脚本与 GitHub Actions CI/Pages 部署流
+- **前置依赖**：无（远端公开仓库 `zhangfa-site`、Auto-Merge、分支必检 `verify` 与 GitHub Pages 环境已前置就绪）
 - **涉及文件（Owned Files）**：
   - `.github/workflows/ci.yml`
   - `package.json`, `package-lock.json`, `tsconfig.json`, `astro.config.mjs`
   - `scripts/verify-build.mjs`（基线版客观验收器）
-  - `src/config/site.ts`
+  - `src/config/site.ts`, `src/lib/paths.ts`（`withBase` 子路径自适应辅助函数）
   - `content/.obsidian/app.json`
   - `public/favicon.svg`, `public/robots.txt`, `public/sops/.gitkeep`, `public/downloads/.gitkeep`
   - `src/pages/index.astro`（最小可编译占位，后续由 T07 正式实现）
 - **实现规格**：
-  1. **远端与自动合并初始化**：若 `git remote get-url origin` 为空，通过 `gh repo create` 初始化远端仓库（默认 `--private` 保护上线前隐私，或按用户指令设置），推送 `main` 基线，并执行 `gh repo edit --enable-auto-merge --delete-branch-on-merge`。
-  2. **Astro 静态工程初始化**：配置 Astro 5.x + TypeScript，`output: 'static'`，`image: { service: passthroughImageService() }`，标准化脚本 `"check": "astro check"`、`"build": "astro build"`、`"verify": "astro check && astro build && node scripts/verify-build.mjs"`。
-  3. **GitHub Actions CI/CD 工作流（`.github/workflows/ci.yml`）**：
-     - 触发条件：`pull_request`（针对 `main`）与 `push`（针对 `main`）。
-     - 执行步骤：Checkout $\rightarrow$ Setup Node (`22`) + npm 缓存 $\rightarrow$ `npm ci` $\rightarrow$ `npm run verify` $\rightarrow$ 上传 `dist/` 静态构建产物构件（并支持在配置了 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID` Secrets 时在 `main` 分支合入后自动执行 Cloudflare Pages 部署，未配置 Secret 时优雅跳过部署步而不报错，同时完美兼容 Cloudflare Pages 控制台原生 Git 自动部署）。
-  4. **基线版 `scripts/verify-build.mjs`**：实现首批确定性机器断言——① `dist/index.html` 存在；② 首页 HTML + 同步 CSS/JS 总字节数 `< 51200`（50KB）；③ 扫描 `dist/**/*.{html,css}` 零外部受限 CDN（`fonts.googleapis.com`, `fonts.gstatic.com`, `unpkg.com`, `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`）；④ 扫描 `dist/**/*.html` 内部绝对路径链接（`href="/..."`、`src="/..."`）目标文件 100% 存在。
-  5. **全局单点配置 `src/config/site.ts`**：强类型定义品牌代号（默认「章法 ZHANGFA」）、Slogan、实名模式开关（默认 `false`）、联系渠道（邮箱、GitHub、RSS 开关、默认 `false` 的微信二维码开关）、统计开关与长短版法律免责声明。
-  6. **Obsidian 库预设**：创建 `content/.obsidian/app.json`（`"attachmentFolderPath": "assets"`）及 `< 1KB` 的 `public/favicon.svg`。
-- **客观验收标准（通过即合并）**：
-  - 本地 `npm run verify` 退出码 `0`；PR 触发 GitHub Actions `ci.yml` 全绿并自动合并至 `main`。
+  1. **Astro 静态工程与国内镜像装包**：使用 `npm install --registry=https://registry.npmmirror.com` 快速安装 Astro 5.x + TypeScript；配置 `output: 'static'`、`image: { service: passthroughImageService() }`。支持通过环境变量 `ASTRO_SITE` 与 `ASTRO_BASE`（默认 `'/'`，在 GitHub Pages 非根域名构建时传入 `'/zhangfa-site'`）自适应部署路径，并提供轻量 `withBase(path)` 辅助函数确保站内路由与静态资源在 GitHub Pages 子路径及未来 Cloudflare / 腾讯云根域名下均 100% 零改动正常访问。标准化脚本 `"check": "astro check"`、`"build": "astro build"`、`"verify": "astro check && astro build && node scripts/verify-build.mjs"`。
+  2. **GitHub Actions CI + GitHub Pages 免密自动部署工作流（`.github/workflows/ci.yml`）**：
+     - 触发条件：`pull_request`（针对 `main`）与 `push`（针对 `main`），配置 `permissions: { contents: read, pages: write, id-token: write }`。
+     - **Job 1（Job ID 与 `name` 必须严格为 `verify`，以匹配 `main` 分支保护必检项）**：Checkout $\rightarrow$ Setup Node (`22`) $\rightarrow$ `npm ci` $\rightarrow$ `npm run verify`（验证标准根路径构建）$\rightarrow$ 若当前为 `push` 到 `main`，以 `ASTRO_SITE` + `ASTRO_BASE=/${{ github.event.repository.name }}` 构建 Pages 产物并通过 `actions/upload-pages-artifact@v3` 上传。
+     - **Job 2（`deploy`，仅在 `github.event_name == 'push' && github.ref == 'refs/heads/main'` 且 `needs: verify` 通过后运行）**：调用 `actions/deploy-pages@v4` 免密自动发布至 GitHub Pages 线上预览地址。
+  3. **基线版 `scripts/verify-build.mjs`**：实现首批确定性机器断言——① `dist/index.html` 存在；② 首页 HTML + 同步 CSS/JS 总字节数 `< 51200`（50KB）；③ 扫描 `dist/**/*.{html,css}` 零外部受限 CDN（`fonts.googleapis.com`, `fonts.gstatic.com`, `unpkg.com`, `cdn.jsdelivr.net`, `cdnjs.cloudflare.com`）；④ 扫描 `dist/**/*.html` 内部路径链接目标文件 100% 存在。
+  4. **全局单点配置 `src/config/site.ts`**：强类型定义品牌代号（默认「章法 ZHANGFA」）、Slogan、实名模式开关（默认 `false`）、联系渠道（邮箱、GitHub、RSS 开关、默认 `false` 的微信二维码开关）、统计开关与长短版法律免责声明。
+  5. **Obsidian 库预设**：创建 `content/.obsidian/app.json`（`"attachmentFolderPath": "assets"`）及 `< 1KB` 的 `public/favicon.svg`。
+- **客观验收标准（通过即合并与部署）**：
+  - 本地 `npm run verify` 退出码 `0`；PR 触发 GitHub Actions `verify` 绿灯后由 GitHub 自动合并至 `main`，并自动完成首次 GitHub Pages 线上部署。
 
 ---
 

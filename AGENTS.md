@@ -77,8 +77,9 @@ flowchart LR
 
 ### 标准自动化执行步骤
 
-1. **远端仓库前置对齐（仅首次执行一次）**：
-   - 检查 `git remote get-url origin`。若尚未绑定远端 GitHub 仓库，使用已认证的 `gh repo create` 创建远端仓库（默认保持私有或按用户指定可见性）并推送 `main`，同时执行 `gh repo edit --enable-auto-merge --delete-branch-on-merge` 开启自动合并与分支自动清理。
+1. **远端仓库与部署环境基线（已就绪）**：
+   - 远端 GitHub 公开仓库（`origin`：`zhangfa-site`，Public）已创建并绑定，已开启仓库级 `Allow auto-merge`、`Automatically delete head branches`、**GitHub Pages（GitHub Actions 免密部署源）** 以及 `main` 分支保护规则（仅要求客观 CI 检查 `verify` 通过，零人工审批）。
+   - **本地装包镜像加速**：本机执行 `npm install` 时统一附加 `--registry=https://registry.npmmirror.com` 避免官方源超时（同时确保 `ci.yml` 的必检 Job `name` 严格命名为 `verify` 以匹配分支保护规则）。
 2. **认领任务与分支隔离**：
    - 在最新 `main` 上按 [DEVELOPMENT.md](./DEVELOPMENT.md) 依赖拓扑认领前置依赖已全部 `[x]` 的下一个任务，切出分支（如 `git checkout -b feat/T01-scaffold`）。
    - 严格在该任务声明的 `Owned Files` 范围内编码，并在同一分支内将 `DEVELOPMENT.md` 对应任务状态更新为 `[x]`（避免合并后再产生多余的文档更新提交）。
@@ -89,7 +90,7 @@ flowchart LR
    - 自动提交：`git add -A && git commit -m "feat(T0x): <concise summary>"`
    - 自动推送：`git push -u origin HEAD`
    - 自动创建 PR：`gh pr create --base main --fill`（在 T3 Code 环境中同步调用 `link_pull_request` 关联 PR）。
-5. **CI 绿灯后自动 Merge 与自动 Deploy**：
-   - 优先挂载 GitHub 原生自动合并：`gh pr merge --auto --squash --delete-branch`（CI 全绿瞬间由 GitHub 自动合入 `main`）。
-   - 若仓库未开启分支保护规则导致 `--auto` 不可用，则通过环境原生事件监听（如 `watch_pull_request`，**严禁使用 `sleep` 循环或 `gh pr checks --watch` 阻塞轮询**）等待 GitHub Actions CI 变绿后立即执行 `gh pr merge --squash --delete-branch`。
-   - `main` 合入后自动触发下游静态部署（阶段一 Cloudflare Pages Git 自动构建上线，或 GitHub Actions 部署流）；本地执行 `git checkout main && git pull --ff-only` 后无缝推进下一任务。
+5. **CI 绿灯后服务端自动 Merge 与自动 Deploy（GitHub Pages）**：
+   - 创建 PR 后立即执行：`gh pr merge --auto --squash --delete-branch`。
+   - GitHub Actions 自动运行 `verify` 门禁，变绿瞬间由 GitHub 服务端自动 Squash Merge 入 `main` 并清理分支（如需等待合并完成以推进下一依赖任务，使用环境原生 `watch_pull_request`，**严禁使用 `sleep` 循环或 `gh pr checks --watch` 阻塞轮询**）。
+   - `main` 合入后，`.github/workflows/ci.yml` 中的 `deploy` 任务自动将纯静态 `dist/` 免密发布至 **GitHub Pages**（开发验收完后可随时零代码改动接入 Cloudflare Pages 与腾讯云）。本地执行 `git checkout main && git pull --ff-only` 后无缝推进下一任务。
