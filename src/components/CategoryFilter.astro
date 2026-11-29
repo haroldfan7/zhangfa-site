@@ -1,0 +1,73 @@
+---
+export interface Props {
+  categories: readonly string[];
+  targetSelector: string;
+  emptyTipSelector?: string;
+  allLabel?: string;
+}
+
+const {
+  categories,
+  targetSelector,
+  emptyTipSelector = '',
+  allLabel = '全部',
+} = Astro.props;
+---
+
+<div
+  class="filter-bar"
+  role="group"
+  aria-label="分类筛选"
+  data-filter-bar
+  data-target={targetSelector}
+  data-empty-tip={emptyTipSelector}
+>
+  <button type="button" class="filter-btn is-active" data-filter="all" aria-pressed="true">
+    {allLabel}
+  </button>
+  {
+    categories.map((cat) => (
+      <button type="button" class="filter-btn" data-filter={cat} aria-pressed="false">
+        {cat}
+      </button>
+    ))
+  }
+</div>
+
+<script is:inline>
+  (function () {
+    const bars = document.querySelectorAll('[data-filter-bar]');
+    bars.forEach(function (bar) {
+      if (bar.dataset.bound === '1') return;
+      bar.dataset.bound = '1';
+      const targetSel = bar.getAttribute('data-target');
+      const emptySel = bar.getAttribute('data-empty-tip');
+      const container = targetSel ? document.querySelector(targetSel) : null;
+      const emptyTip = emptySel ? document.querySelector(emptySel) : null;
+      if (!container) return;
+
+      const buttons = Array.from(bar.querySelectorAll('[data-filter]'));
+      const items = Array.from(container.querySelectorAll('[data-category]'));
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const val = btn.getAttribute('data-filter') || 'all';
+          buttons.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+          let visibleCount = 0;
+          items.forEach(function (item) {
+            const match = val === 'all' || item.getAttribute('data-category') === val;
+            item.classList.toggle('is-hidden', !match);
+            if (match) visibleCount += 1;
+          });
+          if (emptyTip) {
+            emptyTip.classList.toggle('is-hidden', visibleCount > 0);
+          }
+        });
+      });
+    });
+  })();
+</script>

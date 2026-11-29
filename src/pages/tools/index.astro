@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CategoryFilter from '../../components/CategoryFilter.astro';
+import ToolRow from '../../components/ToolRow.astro';
+import { TOOL_CATEGORIES } from '../../content.config';
+import { getPublishedTools } from '../../lib/content-utils';
+import { siteConfig } from '../../config/site';
+
+const tools = await getPublishedTools();
+---
+
+<BaseLayout
+  title={`工具与 SOP 库 · ${siteConfig.brandName}`}
+  description="可复用的单页 HTML 法律可视化指引与脱敏核查文件包，按需加载、浏览器本地运行。"
+  canonicalPath="/tools"
+  activeNav="tools"
+>
+  <section class="page-head">
+    <h1>工具与 SOP 库</h1>
+    <p>
+      从高频商事法律实务中抽象的标准化指引与核查模板。点击标题可查看规则基准与使用说明，点击右侧快捷入口可直接打开单页工具或下载文件包。
+    </p>
+  </section>
+
+  <CategoryFilter
+    categories={TOOL_CATEGORIES}
+    targetSelector="#tools-list"
+    emptyTipSelector="#tools-empty"
+  />
+
+  <section class="section" style="padding-top: 8px;" id="tools-list">
+    {tools.map((tool) => <ToolRow tool={tool} showCategory={true} />)}
+    <p id="tools-empty" class="is-hidden" style="font-family: var(--font-sans); font-size: 14px; color: var(--muted); padding: 24px 0;">
+      当前分类下暂无已公开工具，请切换至「全部」浏览。
+    </p>
+  </section>
+</BaseLayout>
