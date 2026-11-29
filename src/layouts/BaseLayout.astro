@@ -1,0 +1,109 @@
+---
+import '../styles/global.css';
+import { siteConfig } from '../config/site';
+import { withBase } from '../lib/paths';
+
+export interface Props {
+  title?: string;
+  description?: string;
+  ogType?: 'website' | 'article';
+  canonicalPath?: string;
+  activeNav?: 'home' | 'notes' | 'tools' | 'about';
+}
+
+const {
+  title = siteConfig.siteTitle,
+  description = siteConfig.siteDescription,
+  ogType = 'website',
+  canonicalPath = '/',
+  activeNav,
+} = Astro.props;
+
+const canonicalUrl = Astro.site
+  ? new URL(withBase(canonicalPath), Astro.site).toString()
+  : withBase(canonicalPath);
+
+const identitySuffix =
+  siteConfig.realNameMode && (siteConfig.realName || siteConfig.lawFirm)
+    ? ` · ${[siteConfig.realName, siteConfig.lawFirm].filter(Boolean).join(' · ')}`
+    : '';
+---
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    {siteConfig.enableRss && (
+      <link
+        rel="alternate"
+        type="application/rss+xml"
+        title={`${siteConfig.brandName} · RSS`}
+        href={withBase('/rss.xml')}
+      />
+    )}
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={siteConfig.brandName} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {
+      siteConfig.analytics.enabled &&
+        siteConfig.analytics.provider === 'cloudflare' &&
+        siteConfig.analytics.token && (
+          <script
+            defer
+            src="https://static.cloudflareinsights.com/beacon.min.js"
+            data-cf-beacon={JSON.stringify({ token: siteConfig.analytics.token })}
+          />
+        )
+    }
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <a class="logo" href={withBase('/')}>
+          {siteConfig.brandName}
+          <small>{siteConfig.brandSub}</small>
+        </a>
+        <nav class="nav" aria-label="主导航">
+          {
+            siteConfig.navItems.map((item) => {
+              const isCurrent =
+                (activeNav === 'notes' && item.href === '/notes') ||
+                (activeNav === 'tools' && item.href === '/tools') ||
+                (activeNav === 'about' && item.href === '/about');
+              return (
+                <a
+                  href={withBase(item.href)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >
+                  {item.label}
+                </a>
+              );
+            })
+          }
+        </nav>
+      </header>
+
+      <main>
+        <slot />
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-top">
+          <span>{siteConfig.footerCopyright}{identitySuffix}</span>
+          <span>{siteConfig.footerTagline}</span>
+        </div>
+        <p class="footer-disclaimer">{siteConfig.disclaimerFull}</p>
+      </footer>
+    </div>
+  </body>
+</html>

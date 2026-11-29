@@ -1,0 +1,24 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../config/site';
+import { withBase } from '../lib/paths';
+---
+
+<BaseLayout
+  title={`页面未找到 · ${siteConfig.brandName}`}
+  description="抱歉，当前访问的页面不存在或已迁移。"
+  canonicalPath="/404"
+>
+  <section class="intro">
+    <div class="availability">404 · 页面未找到</div>
+    <h1>此处暂无内容，<br />不妨回到起点看看。</h1>
+    <p>
+      你访问的链接可能已调整或尚未发布。可以通过下方入口回到首页、工具库或文章专栏继续浏览。
+    </p>
+    <div class="intro-links">
+      <a href={withBase('/')}>返回首页 →</a>
+      <a href={withBase('/tools')}>浏览工具库</a>
+      <a href={withBase('/notes')}>阅读文章</a>
+    </div>
+  </section>
+</BaseLayout>

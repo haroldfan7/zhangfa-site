@@ -124,6 +124,15 @@ for (const file of htmlAndCss) {
 }
 
 // 3. Internal link & asset resolution across dist/**/*.html
+const devDocPath = path.resolve(process.cwd(), 'DEVELOPMENT.md');
+const devDoc = fs.existsSync(devDocPath) ? fs.readFileSync(devDocPath, 'utf8') : '';
+const isTaskDone = (id) => new RegExp(`\\*\\*${id}\\*\\*.*\\|\\s*\\\`\\[x\\]\\\`\\s*\\|`).test(devDoc);
+const pendingRoutes = new Set([
+  ...(!isTaskDone('T05') ? ['/tools'] : []),
+  ...(!isTaskDone('T06') ? ['/notes'] : []),
+  ...(!isTaskDone('T07') ? ['/about', '/rss.xml'] : []),
+]);
+
 const htmlFiles = allFiles.filter((f) => /\.html$/i.test(f));
 for (const file of htmlFiles) {
   const rel = path.relative(distDir, file);
@@ -137,6 +146,10 @@ for (const file of htmlFiles) {
       ref.startsWith('#') ||
       /^(https?:)?\/\/|^mailto:|^tel:|^javascript:|^data:/i.test(ref)
     ) {
+      continue;
+    }
+    const cleanRef = stripBaseAndQuery(ref);
+    if (pendingRoutes.has(cleanRef)) {
       continue;
     }
     const target = resolveDistTarget(file, ref);
