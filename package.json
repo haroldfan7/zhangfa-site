@@ -1,0 +1,20 @@
+{
+  "name": "zhangfa-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "check": "astro check",
+    "build": "astro build",
+    "preview": "astro preview",
+    "verify": "astro check && astro build && node scripts/verify-build.mjs"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/rss": "^4.0.19",
+    "astro": "^5.18.2",
+    "typescript": "^5.9.3"
+  }
+}

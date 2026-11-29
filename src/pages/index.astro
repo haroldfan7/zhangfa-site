@@ -1,0 +1,21 @@
+---
+import { siteConfig } from '../config/site';
+import { withBase } from '../lib/paths';
+---
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{siteConfig.siteTitle}</title>
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+  </head>
+  <body>
+    <main>
+      <h1>{siteConfig.brandName}</h1>
+      <p>{siteConfig.availabilityLabel}</p>
+      <p>{siteConfig.disclaimerFull}</p>
+    </main>
+  </body>
+</html>
