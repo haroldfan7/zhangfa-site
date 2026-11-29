@@ -1,0 +1,105 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ImageLightbox from '../../components/ImageLightbox.astro';
+import { siteConfig } from '../../config/site';
+import {
+  formatDate,
+  getPublishedNotes,
+  getReadingTimeMinutes,
+  type NoteEntry,
+} from '../../lib/content-utils';
+import { withBase } from '../../lib/paths';
+
+export async function getStaticPaths() {
+  const notes = await getPublishedNotes();
+  return notes.map((note, index) => ({
+    params: { slug: note.id },
+    props: {
+      note,
+      prevNote: index < notes.length - 1 ? notes[index + 1] : null,
+      nextNote: index > 0 ? notes[index - 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  note: NoteEntry;
+  prevNote: NoteEntry | null;
+  nextNote: NoteEntry | null;
+}
+
+const { note, prevNote, nextNote } = Astro.props;
+const { Content, headings } = await render(note);
+const { title, date, updatedAt, category, summary, tags, toc } = note.data;
+const minutes = getReadingTimeMinutes(note.body);
+const tocHeadings = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+<BaseLayout
+  title={`${title} · ${siteConfig.brandName}`}
+  description={summary || `${category} · ${title}`}
+  ogType="article"
+  canonicalPath={`/notes/${note.id}`}
+  activeNav="notes"
+>
+  <header class="entry-header">
+    <a class="back-link" href={withBase('/notes')}>← 返回文章专栏</a>
+    <h1>{title}</h1>
+    <div class="entry-meta">
+      <time datetime={date.toISOString()}>发布于 {formatDate(date)}</time>
+      {updatedAt && <span>更新于 {formatDate(updatedAt)}</span>}
+      <span>{category}</span>
+      <span>约 {minutes} 分钟</span>
+      {tags.length > 0 && <span>标签：{tags.join(' / ')}</span>}
+    </div>
+  </header>
+
+  {
+    toc && tocHeadings.length > 0 && (
+      <nav class="toc" aria-label="文章目录">
+        <p class="toc-title">目录</p>
+        <ul>
+          {tocHeadings.map((h) => (
+            <li class={`toc-depth-${h.depth}`}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+
+  <article class="prose">
+    <Content />
+  </article>
+
+  <aside class="entry-disclaimer" aria-label="法律免责声明">
+    <strong>说明与免责：</strong>{siteConfig.disclaimerFull}
+  </aside>
+
+  {
+    (prevNote || nextNote) && (
+      <nav class="entry-pager" aria-label="上下篇导航">
+        <div>
+          {prevNote && (
+            <a href={withBase(`/notes/${prevNote.id}`)}>
+              <span>← 上一篇</span>
+              {prevNote.data.title}
+            </a>
+          )}
+        </div>
+        <div class="entry-pager-next">
+          {nextNote && (
+            <a href={withBase(`/notes/${nextNote.id}`)}>
+              <span>下一篇 →</span>
+              {nextNote.data.title}
+            </a>
+          )}
+        </div>
+      </nav>
+    )
+  }
+
+  <ImageLightbox />
+</BaseLayout>
