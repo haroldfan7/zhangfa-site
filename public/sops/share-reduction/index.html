@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A股上市公司股份减持合规可视化判断系统 · SSE MAIN v2026.07</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/print.css">
+
+  <style>
+    .zf-compliance-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 8px 16px;
+      background: var(--bg-elevated, #0B1222);
+      border-top: 1px solid var(--border-default, #24324B);
+      font-size: 11.5px;
+      color: var(--text-muted, #8B9BB4);
+    }
+    .zf-compliance-bar a {
+      color: var(--accent-cyan, #38BDF8);
+      text-decoration: none;
+    }
+    .zf-compliance-bar a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- 顶部终端导航栏 (52px) -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="pulse" aria-hidden="true"></span>
+        <div class="brand-text">
+          <h1>A-SHARE COMPLIANCE TERMINAL <span class="brand-zh">A股减持合规判断系统</span></h1>
+        </div>
+        <span id="badge-board-version" class="version-pill">SSE MAIN · v2026.07</span>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="主功能视图">
+        <button type="button" class="tab active" data-tab="tab-workbench" role="tab" aria-selected="true">01 / 合规流程图</button>
+        <button type="button" class="tab" data-tab="tab-calc" role="tab" aria-selected="false">02 / 混合持股测算</button>
+        <button type="button" class="tab" data-tab="tab-timeline" role="tab" aria-selected="false">03 / 刻度说与时间轴</button>
+        <button type="button" class="tab" data-tab="tab-library" role="tab" aria-selected="false">04 / 法条知识库</button>
+      </nav>
+
+      <div class="meta-tags">
+        <span class="mtag static-tag">上交所主板基准</span>
+        <button type="button" id="btn-toggle-star" class="mtag toggle-tag" title="切换科创板特殊规则（未盈利3年度/核心技术人员/询价转让）">STAR: OFF</button>
+        <button type="button" id="btn-toggle-szse" class="mtag toggle-tag on" title="切换深交所第18号指引差异对照提示">SZSE-18 DIFF: ON</button>
+      </div>
+    </header>
+
+    <!-- Tab 1: 三栏联动可视化判断工作台 -->
+    <section id="tab-workbench" class="tab-panel active">
+      <main id="workbench-grid" class="workspace">
+        <!-- 左栏：参数控制面板 -->
+        <aside id="wb-left" class="card left-pane">
+          <div class="card-hd">
+            <span>PARAMETERS // 维度参数</span>
+            <span class="code-pill">6 STEPS</span>
+          </div>
+          <div id="wb-left-body" class="card-bd">
+            <div class="empty-placeholder">工作台面板加载中...</div>
+          </div>
+        </aside>
+
+        <!-- 中栏：KPI指标带 + 动态SVG流程图 -->
+        <section id="wb-center" class="card center-pane">
+          <div id="wb-kpi-strip" class="kpi-strip">
+            <div class="kpi"><label>二级市场(竞价/大宗)</label><strong>--</strong></div>
+            <div class="kpi"><label>叠加最严额度</label><strong>--</strong></div>
+            <div class="kpi"><label>协议转让通道</label><strong>--</strong></div>
+            <div class="kpi"><label>核心信披前置</label><strong>--</strong></div>
+          </div>
+
+          <div class="canvas-toolbar">
+            <div class="toolbar-group">
+              <button type="button" id="btn-toggle-left" class="tb-btn" title="隐藏/展开左侧参数栏">大屏演示</button>
+              <button type="button" id="btn-flow-mode" class="tb-btn" title="切换全景图或仅突出激活路径">显示全景图</button>
+            </div>
+            <div class="toolbar-group">
+              <button type="button" id="btn-zoom-out" class="tb-btn" title="缩小">－</button>
+              <span id="lbl-zoom-pct" class="zoom-label">100%</span>
+              <button type="button" id="btn-zoom-in" class="tb-btn" title="放大">＋</button>
+              <button type="button" id="btn-zoom-fit" class="tb-btn" title="适应画布并复位拖拽">适应屏幕</button>
+              <button type="button" id="btn-reset-all" class="tb-btn danger-ghost" title="清空全部筛选状态">重置全部</button>
+            </div>
+          </div>
+
+          <div id="wb-svg-stage" class="svg-stage"></div>
+        </section>
+
+        <!-- 右栏：合规结论与法条抽屉 -->
+        <aside id="wb-right" class="card right-pane">
+          <div class="card-hd">
+            <span>AUDIT_OUTPUT // 结论与依据</span>
+            <span id="wb-verdict-badge" class="code-pill">READY</span>
+          </div>
+          <div id="wb-right-body" class="card-bd">
+            <div class="empty-placeholder">等待推理引擎输出...</div>
+          </div>
+          <div id="wb-btn-bar" class="btn-bar">
+            <button type="button" id="btn-copy-md" class="btn">复制 MD 意见</button>
+            <button type="button" id="btn-download-md" class="btn">下载 .md</button>
+            <button type="button" id="btn-print-memo" class="btn cta">A4 底稿 / PDF</button>
+          </div>
+        </aside>
+      </main>
+    </section>
+
+    <!-- Tab 2: 额度与混合持股扣减测算器 -->
+    <section id="tab-calc" class="tab-panel">
+      <div id="tools-calc-root" class="tools-container">
+        <div class="card"><div class="card-bd"><div class="empty-placeholder">混合持股扣减与董高 25% 测算模块就绪槽位（将在 PR-08 挂载）。</div></div></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 合规时间线与刻度说校验器 -->
+    <section id="tab-timeline" class="tab-panel">
+      <div id="tools-timeline-root" class="tools-container">
+        <div class="card"><div class="card-bd"><div class="empty-placeholder">时间线推算与权益变动“刻度说”校验模块就绪槽位（将在 PR-08 挂载）。</div></div></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 法条原文与一本通33问速查库 -->
+    <section id="tab-library" class="tab-panel">
+      <div id="library-root" class="library-container">
+        <div class="card"><div class="card-bd"><div class="empty-placeholder">法条与《一本通》33问速查库加载中...</div></div></div>
+      </div>
+    </section>
+
+    
+    <footer class="zf-compliance-bar" aria-label="站点导航与免责提示">
+      <a href="../../tools/01-share-reduction">← 返回章法 · 工具说明</a>
+      <span>免责提示：本工具仅供法律同行学习交流与初步合规梳理参考，不构成正式法律意见。</span>
+    </footer>
+    <div id="app-toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <!-- 独立 A4 打印/PDF 核查底稿容器（屏幕默认隐藏，@media print 独占输出） -->
+  <section id="print-memo-sheet" class="print-only" aria-hidden="true"></section>
+
+  <!-- 纯本地同步加载（零 fetch / 零 CDN，兼容 Win11 双击 file://） -->
+  <script src="js/data/statutes-data.js"></script>
+  <script src="js/data/faq-cases-data.js"></script>
+  <script src="js/data/rules-data.js"></script>
+  <script src="js/data/presets-data.js"></script>
+  <script src="js/engine/calculators.js"></script>
+  <script src="js/engine/rule-engine.js"></script>
+  <script src="js/ui/flowchart-svg.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/ui/workbench.js"></script>
+  <script src="js/ui/tools-view.js"></script>
+  <script src="js/ui/library-view.js"></script>
+</body>
+</html>

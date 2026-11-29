@@ -6,7 +6,8 @@ const distDir = path.resolve(rootDir, 'dist');
 const rawBase = process.env.ASTRO_BASE || '/';
 const basePrefix = rawBase === '/' ? '' : rawBase.replace(/\/+$/, '');
 const MAX_FIRST_SCREEN_BYTES = 51200; // 50 KB
-const MAX_SOP_HTML_BYTES = 25600; // 25 KB
+const MAX_SOP_HTML_BYTES = 25600; // 25 KB (single-file SOP HTML)
+const MAX_SOP_DIR_BYTES = 2 * 1024 * 1024; // 2 MB (multi-file interactive SOP app)
 
 const BLOCKED_CDNS = [
   'fonts.googleapis.com',
@@ -162,12 +163,28 @@ for (const route of CORE_ROUTES) {
   }
 }
 
+function dirByteSize(dir) {
+  let total = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    total += entry.isDirectory() ? dirByteSize(full) : fs.statSync(full).size;
+  }
+  return total;
+}
+
 // 2. Physical isolation & public/sops + public/downloads + rss.xml checks
 const publicSopsDir = path.join(rootDir, 'public', 'sops');
-const sopFiles = fs.existsSync(publicSopsDir)
-  ? fs.readdirSync(publicSopsDir).filter((f) => f.endsWith('.html'))
+const sopEntries = fs.existsSync(publicSopsDir)
+  ? fs.readdirSync(publicSopsDir, { withFileTypes: true })
   : [];
-if (sopFiles.length === 0) {
+const sopFiles = sopEntries
+  .filter((e) => e.isFile() && e.name.endsWith('.html'))
+  .map((e) => e.name);
+const sopDirs = sopEntries
+  .filter((e) => e.isDirectory() && fs.existsSync(path.join(publicSopsDir, e.name, 'index.html')))
+  .map((e) => e.name);
+
+if (sopFiles.length === 0 && sopDirs.length === 0) {
   errors.push('Expected at least 1 standalone HTML tool in public/sops/');
 }
 for (const file of sopFiles) {
@@ -179,6 +196,19 @@ for (const file of sopFiles) {
     console.log(`[sop]    sops/${file.padEnd(24)} ${size} B`);
     if (size >= MAX_SOP_HTML_BYTES) {
       errors.push(`dist/sops/${file} exceeds 25KB standalone size limit: ${size} bytes`);
+    }
+  }
+}
+for (const dirName of sopDirs) {
+  const distSopDir = path.join(distDir, 'sops', dirName);
+  const distIndex = path.join(distSopDir, 'index.html');
+  if (!fs.existsSync(distIndex)) {
+    errors.push(`Missing built SOP app entry dist/sops/${dirName}/index.html`);
+  } else {
+    const totalSize = dirByteSize(distSopDir);
+    console.log(`[sop]    sops/${(dirName + '/').padEnd(24)} ${totalSize} B (app bundle)`);
+    if (totalSize >= MAX_SOP_DIR_BYTES) {
+      errors.push(`dist/sops/${dirName}/ exceeds 2MB interactive app limit: ${totalSize} bytes`);
     }
   }
 }

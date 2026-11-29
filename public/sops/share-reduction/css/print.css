@@ -1,0 +1,153 @@
+/* ==========================================================================
+ * A4 白底印刷与 PDF 导出核查底稿样式 (css/print.css)
+ * 仅打印独立文档流容器 #print-memo-sheet，彻底防止 Edge/Chrome 多页截断
+ * ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  html, body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-family: "Microsoft YaHei UI", "Segoe UI", "PingFang SC", sans-serif !important;
+    font-size: 10.5pt !important;
+    line-height: 1.55 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #app-shell,
+  .toast {
+    display: none !important;
+  }
+
+  #print-memo-sheet,
+  .print-only {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .memo-header {
+    border-bottom: 2px solid #0F172A;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+  }
+
+  .memo-header h1 {
+    font-size: 16pt;
+    color: #0F172A;
+    margin-bottom: 4px;
+  }
+
+  .memo-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 9.5pt;
+    color: #475569;
+  }
+
+  .memo-verdict {
+    border: 1px solid #CBD5E1;
+    border-left-width: 4px;
+    border-radius: 4px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background: #F8FAFC !important;
+    break-inside: avoid;
+  }
+
+  .memo-verdict.blocked { border-left-color: #B91C1C; }
+  .memo-verdict.conditional { border-left-color: #B45309; }
+  .memo-verdict.pass, .memo-verdict.exempt { border-left-color: #15803D; }
+
+  .memo-verdict h2 {
+    font-size: 12pt;
+    margin-bottom: 4px;
+    color: #111827;
+  }
+
+  .memo-verdict.blocked h2 { color: #B91C1C; }
+  .memo-verdict.conditional h2 { color: #B45309; }
+  .memo-verdict.pass h2, .memo-verdict.exempt h2 { color: #15803D; }
+
+  .memo-section {
+    margin-bottom: 12px;
+    break-inside: avoid;
+  }
+
+  .memo-section h3 {
+    font-size: 11pt;
+    color: #0F172A;
+    border-bottom: 1px solid #CBD5E1;
+    padding-bottom: 3px;
+    margin-bottom: 6px;
+  }
+
+  .memo-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    margin-bottom: 8px;
+  }
+
+  .memo-table thead {
+    display: table-header-group;
+  }
+
+  .memo-table tr {
+    break-inside: avoid;
+  }
+
+  .memo-table th,
+  .memo-table td {
+    border: 1px solid #CBD5E1;
+    padding: 5px 7px;
+    text-align: left;
+    vertical-align: top;
+    color: #111827;
+  }
+
+  .memo-table th {
+    background: #F1F5F9 !important;
+    font-weight: 700;
+  }
+
+  .memo-tag {
+    display: inline-block;
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 8.5pt;
+    padding: 1px 4px;
+    border: 1px solid #94A3B8;
+    border-radius: 3px;
+    color: #1E293B;
+    background: #F8FAFC !important;
+  }
+
+  .memo-list {
+    padding-left: 18px;
+    margin: 4px 0;
+  }
+
+  .memo-list li {
+    margin-bottom: 3px;
+  }
+
+  .memo-disclaimer {
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px dashed #94A3B8;
+    font-size: 8.5pt;
+    color: #475569;
+    break-inside: avoid;
+  }
+}
