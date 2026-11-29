@@ -72,6 +72,20 @@
 
 3. **本地体检并推送**：运行 `npm run verify`（退出码 `0` 表示无死链、预算达标、合规字段齐全），随后 `git push` 自动上线。
 
+### 同步独立开发的外部工具模块（本地一键同步）
+
+对于独立仓库迭代的工具模块（如旁侧目录 `../减持自动化项目/减持合规可视化系统`），站内已内置 `scripts/sync-tools.mjs` 同步脚本：
+
+1. 在工具原仓库完成迭代并通过其自身测试后，切回本仓库根目录执行：
+   ```bash
+   npm run sync:tools
+   ```
+   脚本会自动完成三件事（不修改上游原仓库）：
+   - 剔除 `tests/` 与 `.DS_Store` 后同步网页运行文件至 `public/sops/share-reduction/`，并自动注入底部返回链接与免责提示条；
+   - 重新打包 Windows 11 离线可用压缩包至 `public/downloads/share-reduction-tool.zip`；
+   - 自动刷新 `content/tools/01-share-reduction.md` 的 `updatedAt` 日期（若不想改动日期可附加 `-- --no-date`；若源路径不同可附加 `-- --source /你的路径`）。
+2. 执行 `npm run verify` 确认门禁全绿，随后 `git add -A && git commit && git push` 即可同步上线。
+
 ---
 
 ## 三、单点修改个人品牌、联系方式与实名开关
