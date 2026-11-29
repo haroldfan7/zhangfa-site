@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CategoryFilter from '../../components/CategoryFilter.astro';
+import NoteRow from '../../components/NoteRow.astro';
+import { NOTE_CATEGORIES } from '../../content.config';
+import { getPublishedNotes } from '../../lib/content-utils';
+import { siteConfig } from '../../config/site';
+
+const notes = await getPublishedNotes();
+---
+
+<BaseLayout
+  title={`文章专栏 · ${siteConfig.brandName}`}
+  description="商事法律实务笔记、SOP 工具志与工作随笔，由 Obsidian 原生写作流构建。"
+  canonicalPath="/notes"
+  activeNav="notes"
+>
+  <section class="page-head">
+    <h1>文章专栏</h1>
+    <p>
+      记录资本市场与投资并购实务中的方法拆解、法律工具制作笔记，以及克制真诚的日常随笔。
+    </p>
+  </section>
+
+  <CategoryFilter
+    categories={NOTE_CATEGORIES}
+    targetSelector="#notes-list"
+    emptyTipSelector="#notes-empty"
+  />
+
+  <section class="section" style="padding-top: 8px;" id="notes-list">
+    {notes.map((note) => <NoteRow note={note} />)}
+    <p id="notes-empty" class="is-hidden" style="font-family: var(--font-sans); font-size: 14px; color: var(--muted); padding: 24px 0;">
+      当前分类下暂无已发布文章，请切换至「全部」浏览。
+    </p>
+  </section>
+</BaseLayout>

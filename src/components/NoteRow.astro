@@ -1,0 +1,21 @@
+---
+import type { NoteEntry } from '../lib/content-utils';
+import { formatDate, getReadingTimeMinutes } from '../lib/content-utils';
+import { withBase } from '../lib/paths';
+
+export interface Props {
+  note: NoteEntry;
+}
+
+const { note } = Astro.props;
+const { title, date, category } = note.data;
+const minutes = getReadingTimeMinutes(note.body);
+---
+
+<article class="note-row" data-category={category}>
+  <time datetime={date.toISOString()}>{formatDate(date)}</time>
+  <div>
+    <a class="note-title" href={withBase(`/notes/${note.id}`)}>{title}</a>
+    <span class="note-meta">{category} · {minutes} 分钟</span>
+  </div>
+</article>

@@ -1,0 +1,46 @@
+<dialog class="lightbox" id="image-lightbox" aria-label="图片放大预览">
+  <div class="lightbox-inner">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="关闭预览">
+      关闭 Esc
+    </button>
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-caption" class="lightbox-caption"></p>
+  </div>
+</dialog>
+
+<script is:inline>
+  (function () {
+    const dialog = document.getElementById('image-lightbox');
+    const imgEl = document.getElementById('lightbox-img');
+    const captionEl = document.getElementById('lightbox-caption');
+    const closeBtn = document.getElementById('lightbox-close');
+    if (!dialog || !imgEl || !captionEl || !closeBtn) return;
+
+    document.querySelectorAll('.prose img').forEach(function (img) {
+      img.addEventListener('click', function () {
+        const src = img.getAttribute('src');
+        if (!src) return;
+        imgEl.setAttribute('src', src);
+        imgEl.setAttribute('alt', img.getAttribute('alt') || '');
+        const figure = img.closest('figure');
+        const figcaption = figure ? figure.querySelector('figcaption') : null;
+        const caption = figcaption ? figcaption.textContent : img.getAttribute('alt') || '';
+        captionEl.textContent = caption || '';
+        captionEl.style.display = caption ? 'block' : 'none';
+        if (typeof dialog.showModal === 'function') {
+          dialog.showModal();
+        }
+      });
+    });
+
+    closeBtn.addEventListener('click', function () {
+      dialog.close();
+    });
+
+    dialog.addEventListener('click', function (e) {
+      if (e.target === dialog) {
+        dialog.close();
+      }
+    });
+  })();
+</script>
