@@ -45,6 +45,10 @@ a {
   margin: 0 auto;
 }
 
+.page-wide {
+  width: min(1080px, calc(100% - 48px));
+}
+
 /* Header & Navigation */
 .top {
   height: 110px;
@@ -376,6 +380,51 @@ a {
   font-size: 12px;
   color: var(--muted);
   margin-top: 4px;
+}
+
+/* Home Main + Notes Sidebar */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 296px;
+  gap: 48px;
+  padding: 48px 0 24px;
+  align-items: start;
+}
+
+.home-grid .section {
+  padding: 0;
+  border-top: none;
+}
+
+.notes-sidebar {
+  border-left: 1px solid var(--line);
+  padding-left: 32px;
+}
+
+.notes-sidebar .section-title {
+  margin-bottom: 10px;
+}
+
+.notes-sidebar .note-row {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  padding: 14px 0;
+}
+
+.notes-sidebar .note-row time {
+  font-size: 12px;
+  color: var(--light);
+}
+
+.notes-sidebar .note-title {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.notes-sidebar .note-meta {
+  font-size: 12px;
+  color: var(--light);
+  margin-top: 3px;
 }
 
 /* About Summary Split */
@@ -799,6 +848,32 @@ dialog.lightbox::backdrop {
   margin-left: 8px;
 }
 
+@media (max-width: 860px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding-bottom: 8px;
+  }
+
+  .notes-sidebar {
+    margin-top: 36px;
+    padding-top: 36px;
+    padding-left: 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .notes-sidebar .note-row {
+    grid-template-columns: 104px 1fr;
+    gap: 16px;
+    padding: 16px 0;
+  }
+
+  .notes-sidebar .note-title {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 560px) {
   body {
     font-size: 16px;
@@ -846,7 +921,8 @@ dialog.lightbox::backdrop {
     padding-top: 2px;
   }
 
-  .note-row {
+  .note-row,
+  .notes-sidebar .note-row {
     grid-template-columns: 1fr;
     gap: 4px;
   }
