@@ -150,7 +150,7 @@ flowchart TD
 | **T04** | Stage 3 | 独立单页 HTML 工具、下载包与 Obsidian 示例内容种子 | `T03` | 无 | `npm run verify` | `[x]` |
 | **T05** | Stage 4 | 工具与 SOP 库模块（分类筛选 + 双入口列表 + 详情页） | `T02, T03, T04` | `T06` | `npm run verify` | `[x]` |
 | **T06** | Stage 4 | 文章专栏模块（分类筛选 + 阅读页 + TOC + 图片灯箱） | `T02, T03, T04` | `T05` | `npm run verify` | `[x]` |
-| **T07** | Stage 5 | 首页聚合门户、极简版关于页与 RSS 订阅源 | `T05, T06` | 无 | `npm run verify` | `[ ]` |
+| **T07** | Stage 5 | 首页聚合门户、极简版关于页与 RSS 订阅源 | `T05, T06` | 无 | `npm run verify` | `[x]` |
 | **T08** | Stage 5 | 全量客观验收门禁断言升级（草稿隐私/合规字段/全站死链） | `T07` | 无 | `npm run verify` | `[ ]` |
 | **T09** | Stage 5 | 《3 分钟日常维护指南》与双平台自动部署配置收尾 | `T08` | 无 | `npm run verify` | `[ ]` |
 
