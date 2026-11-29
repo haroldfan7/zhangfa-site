@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H 股上市加期核查（Bring-down DD）流程清单 · 章法</title>
+  <style>
+    :root {
+      --bg: #fdfdfc;
+      --surface: #f7f7f5;
+      --ink: #252525;
+      --secondary: #666666;
+      --muted: #888888;
+      --line: #e8e8e6;
+      --accent: #345d52;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.8;
+    }
+    .wrap {
+      width: min(760px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--secondary);
+    }
+    .topbar a {
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid #c8c8c4;
+      padding-bottom: 1px;
+    }
+    .topbar a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+    h1 {
+      font-family: "Songti SC", "STSong", SimSun, serif;
+      font-size: 28px;
+      font-weight: 400;
+      margin: 28px 0 8px;
+    }
+    .meta {
+      font-size: 13px;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 1px solid transparent;
+      padding: 2px 0;
+      font-size: 14px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--ink);
+      border-bottom-color: var(--accent);
+    }
+    .card {
+      border-bottom: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    .card-tag {
+      font-size: 12px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .card label {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .card input:checked + span {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    .card p {
+      margin: 6px 0 0 24px;
+      font-size: 13px;
+      color: var(--secondary);
+    }
+    .hidden { display: none; }
+    .disclaimer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a href="../">← 返回章法总站</a>
+      <span>单页 SOP · H 股发行加期核查</span>
+    </div>
+
+    <h1>H 股上市加期核查流程清单</h1>
+    <div class="meta">规则基准：2026.09（衔接招股书基准日至挂牌前 Bring-down Call 标准节点）</div>
+
+    <div class="tabs" id="phaseTabs">
+      <button type="button" class="tab-btn active" data-phase="all">全部节点</button>
+      <button type="button" class="tab-btn" data-phase="corp">主体与股权</button>
+      <button type="button" class="tab-btn" data-phase="biz">业务与合规</button>
+      <button type="button" class="tab-btn" data-phase="closing">聆讯至挂牌前</button>
+    </div>
+
+    <div id="checklist">
+      <div class="card" data-phase="corp">
+        <div class="card-tag">主体与股权 · 工商及股东变化</div>
+        <label><input type="checkbox" /><span>1. 调取发行人及主要境内子公司最新《国家企业信用信息公示系统》及市场监管内档，确认无未披露股权质押或变动。</span></label>
+        <p>关注自前次尽调截止日至本次加期截止日期间是否发生增资、减资、法定代表人或章程变更。</p>
+      </div>
+      <div class="card" data-phase="corp">
+        <div class="card-tag">主体与股权 · 董监高确认函</div>
+        <label><input type="checkbox" /><span>2. 收集全部董事、监事、高级管理人员签署的加期个人确认函（无重大行政处罚、诉讼仲裁及利益冲突变化）。</span></label>
+        <p>同步核验独立非执行董事独立性声明及境外监管问询回复一致性。</p>
+      </div>
+      <div class="card" data-phase="biz">
+        <div class="card-tag">业务与合规 · 重大合同与关联交易</div>
+        <label><input type="checkbox" /><span>3. 梳理加期内新签重大业务合同、银行授信/担保协议及持续性关连交易执行额度。</span></label>
+        <p>确保关连交易上限（Annual Caps）与最新订单及财务测算保持一致。</p>
+      </div>
+      <div class="card" data-phase="biz">
+        <div class="card-tag">业务与合规 · 行政合规与劳动社保</div>
+        <label><input type="checkbox" /><span>4. 更新市场监管、税务、海关、应急、环保、住建及社保公积金等主管部门合规证明或公开检索记录。</span></label>
+        <p>如有新增处罚或未决诉讼，评估是否构成重大不利影响（MAE）及招股书风险因素增补。</p>
+      </div>
+      <div class="card" data-phase="closing">
+        <div class="card-tag">聆讯至挂牌前 · 监管备案与无重大不利变化</div>
+        <label><input type="checkbox" /><span>5. 确认中国证监会境外发行上市备案通知书条件无实质变更，且财务报表六个月有效期覆盖至预期挂牌日。</span></label>
+        <p>若接近财报有效期临界点，须提前与申报会计师及保荐人对齐加期审计或延期安排。</p>
+      </div>
+      <div class="card" data-phase="closing">
+        <div class="card-tag">聆讯至挂牌前 · T-1 Bring-down Call</div>
+        <label><input type="checkbox" /><span>6. 在招股书刊发前夜及挂牌前 T-1 日执行联合 Bring-down 问询电话会议，形成书面会议纪要及更新法律意见书。</span></label>
+        <p>确认管理层就业务运营、现金流、重大诉讼及舆情变化作出无异常声明。</p>
+      </div>
+    </div>
+
+    <p class="disclaimer">
+      免责提示：本清单基于境外发行上市通用核查惯例抽象整理，仅供实务参考，不构成任何具体项目的法律意见或保荐尽调标准替代。
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      const buttons = Array.from(document.querySelectorAll('.tab-btn'));
+      const cards = Array.from(document.querySelectorAll('#checklist .card'));
+      buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const phase = btn.dataset.phase;
+          buttons.forEach(function (b) { b.classList.toggle('active', b === btn); });
+          cards.forEach(function (card) {
+            card.classList.toggle('hidden', phase !== 'all' && card.dataset.phase !== phase);
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

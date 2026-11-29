@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" width="720" height="210">
+  <rect width="720" height="210" fill="#fdfdfc"/>
+  <rect x="1" y="1" width="718" height="208" fill="none" stroke="#e8e8e6" stroke-width="1"/>
+  <text x="28" y="34" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="12" fill="#888888" letter-spacing="1.5">SOP TOOLING WORKFLOW · 标准化与判断分工示意图</text>
+
+  <g transform="translate(28,58)">
+    <rect width="144" height="92" fill="#f7f7f5" stroke="#252525" stroke-width="1"/>
+    <text x="14" y="28" font-family="PingFang SC, sans-serif" font-size="11" fill="#345d52">STEP 01</text>
+    <text x="14" y="52" font-family="Songti SC, STSong, serif" font-size="16" fill="#252525">公开规则拆解</text>
+    <text x="14" y="74" font-family="PingFang SC, sans-serif" font-size="11" fill="#666666">法规 · 期限 · 比例口径</text>
+  </g>
+
+  <line x1="172" y1="104" x2="198" y2="104" stroke="#345d52" stroke-width="1.2"/>
+  <polygon points="198,100 206,104 198,108" fill="#345d52"/>
+
+  <g transform="translate(206,58)">
+    <rect width="144" height="92" fill="#f7f7f5" stroke="#252525" stroke-width="1"/>
+    <text x="14" y="28" font-family="PingFang SC, sans-serif" font-size="11" fill="#345d52">STEP 02</text>
+    <text x="14" y="52" font-family="Songti SC, STSong, serif" font-size="16" fill="#252525">节点标准清单</text>
+    <text x="14" y="74" font-family="PingFang SC, sans-serif" font-size="11" fill="#666666">会前 · 现场 · 归档</text>
+  </g>
+
+  <line x1="350" y1="104" x2="376" y2="104" stroke="#345d52" stroke-width="1.2"/>
+  <polygon points="376,100 384,104 376,108" fill="#345d52"/>
+
+  <g transform="translate(384,58)">
+    <rect width="144" height="92" fill="#f7f7f5" stroke="#345d52" stroke-width="1.5"/>
+    <text x="14" y="28" font-family="PingFang SC, sans-serif" font-size="11" fill="#345d52">STEP 03</text>
+    <text x="14" y="52" font-family="Songti SC, STSong, serif" font-size="16" fill="#252525">单页交互工具</text>
+    <text x="14" y="74" font-family="PingFang SC, sans-serif" font-size="11" fill="#666666">零后台 · 浏览器本地运行</text>
+  </g>
+
+  <line x1="528" y1="104" x2="554" y2="104" stroke="#345d52" stroke-width="1.2"/>
+  <polygon points="554,100 562,104 554,108" fill="#345d52"/>
+
+  <g transform="translate(562,58)">
+    <rect width="130" height="92" fill="#fdfdfc" stroke="#252525" stroke-width="1"/>
+    <text x="14" y="28" font-family="PingFang SC, sans-serif" font-size="11" fill="#888888">STEP 04</text>
+    <text x="14" y="52" font-family="Songti SC, STSong, serif" font-size="16" fill="#252525">实质判断</text>
+    <text x="14" y="74" font-family="PingFang SC, sans-serif" font-size="11" fill="#666666">聚焦例外与风险边界</text>
+  </g>
+
+  <text x="28" y="182" font-family="PingFang SC, sans-serif" font-size="11" fill="#888888">注：本图基于公开商事流程抽象，仅作实务工作方法说明，不涉及具体项目信息。</text>
+</svg>

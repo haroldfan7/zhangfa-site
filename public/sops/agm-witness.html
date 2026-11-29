@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>股东大会律师见证全流程 SOP · 章法</title>
+  <style>
+    :root {
+      --bg: #fdfdfc;
+      --surface: #f7f7f5;
+      --ink: #252525;
+      --secondary: #666666;
+      --muted: #888888;
+      --line: #e8e8e6;
+      --accent: #345d52;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.8;
+    }
+    .wrap {
+      width: min(760px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 28px 0 48px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--secondary);
+    }
+    .topbar a {
+      color: var(--ink);
+      text-decoration: none;
+      border-bottom: 1px solid #c8c8c4;
+      padding-bottom: 1px;
+    }
+    .topbar a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+    h1 {
+      font-family: "Songti SC", "STSong", SimSun, serif;
+      font-size: 28px;
+      font-weight: 400;
+      margin: 28px 0 8px;
+    }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--accent);
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+    .reset-btn {
+      background: none;
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--secondary);
+      cursor: pointer;
+    }
+    .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .stage {
+      padding: 22px 0 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .stage h2 {
+      font-size: 15px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      color: var(--ink);
+    }
+    .item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 8px 0;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .item input { margin-top: 5px; }
+    .item input:checked + span {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    .note {
+      background: var(--surface);
+      border-left: 2px solid var(--accent);
+      padding: 10px 14px;
+      margin: 10px 0 12px;
+      font-size: 13px;
+      color: var(--secondary);
+    }
+    .disclaimer {
+      margin-top: 28px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a href="../">← 返回章法总站</a>
+      <span>单页 SOP · 本地状态保存</span>
+    </div>
+
+    <h1>股东大会律师见证全流程 SOP</h1>
+    <div class="meta-bar">
+      <span>规则基准：2026.10 · 完成进度：<strong id="progressText">0 / 12</strong></span>
+      <button type="button" class="reset-btn" id="resetBtn">重置全部勾选</button>
+    </div>
+
+    <section class="stage">
+      <h2>阶段一：会前程序与文件合规核查（T-20 / T-15 / T-2）</h2>
+      <div class="note">核心关注召集人资格、通知提前天数（年度股东会 20 日 / 临时股东会 15 日）及股权登记日间隔（不超过 7 个工作日）。</div>
+      <label class="item"><input type="checkbox" data-id="s1-1" /><span>核验董事会/符合条件的召集人作出的召开股东会决议及公告时间是否满足法定提前期。</span></label>
+      <label class="item"><input type="checkbox" data-id="s1-2" /><span>核查股东会通知中的股权登记日、会议地点、网络投票时间代码及议案名称与后续资料一致。</span></label>
+      <label class="item"><input type="checkbox" data-id="s1-3" /><span>如存在临时提案（T-10 前），核验提案股东持股比例（1% 以上）及董事会补充通知公告期限（2 日内）。</span></label>
+    </section>
+
+    <section class="stage">
+      <h2>阶段二：会议现场登记与出席资格核验（T 日会前）</h2>
+      <label class="item"><input type="checkbox" data-id="s2-1" /><span>对照股权登记日《股东名册》，逐一核对自然人股东身份证及法人股东营业执照、授权委托书、受托人证件。</span></label>
+      <label class="item"><input type="checkbox" data-id="s2-2" /><span>核验见证律师（通常两名执业律师）与出席会议的董事、监事及高管签到情况。</span></label>
+      <label class="item"><input type="checkbox" data-id="s2-3" /><span>确认现场主持人符合《公司法》及《公司章程》规定的主持顺位。</span></label>
+    </section>
+
+    <section class="stage">
+      <h2>阶段三：审议表决与计票监票复核（T 日会中）</h2>
+      <div class="note">重点复核关联交易回避、中小投资者单独计票及累积投票制的计算逻辑。</div>
+      <label class="item"><input type="checkbox" data-id="s3-1" /><span>核对现场表决票所载议案名称、编号与通知公告完全一致，无遗漏或擅自新增表决事项。</span></label>
+      <label class="item"><input type="checkbox" data-id="s3-2" /><span>对涉及关联交易的议案，现场确认关联股东已按规定回避表决且未代理其他股东行使表决权。</span></label>
+      <label class="item"><input type="checkbox" data-id="s3-3" /><span>合并现场投票与信息公司传回的网络投票数据，复核普通决议（&gt;1/2）与特别决议（&gt;=2/3）通过比例及中小投资者单独计票结果。</span></label>
+    </section>
+
+    <section class="stage">
+      <h2>阶段四：法律意见书出具与底稿归档（T 日会后）</h2>
+      <label class="item"><input type="checkbox" data-id="s4-1" /><span>当场宣读或确认《法律意见书》结论性意见（召集召开程序、出席及召集人资格、表决程序及结果合法有效）。</span></label>
+      <label class="item"><input type="checkbox" data-id="s4-2" /><span>核对律师事务所公章、负责人及两名见证律师签名及出具日期无误，与股东会决议同日披露。</span></label>
+      <label class="item"><input type="checkbox" data-id="s4-3" /><span>将《股东名册》节选、身份及授权文件、现场表决票统计表、网络投票结果及会议记录整理归档。</span></label>
+    </section>
+
+    <p class="disclaimer">
+      免责提示：本流程清单依据公开《公司法》《上市公司股东会规则》抽象编制，仅供律师实务参考。所有勾选状态仅保存在当前浏览器 localStorage 中，不上传至任何服务器。
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'zhangfa_sop_agm_witness_v1';
+      const boxes = Array.from(document.querySelectorAll('input[type="checkbox"][data-id]'));
+      const progressText = document.getElementById('progressText');
+      const resetBtn = document.getElementById('resetBtn');
+
+      function loadState() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveState() {
+        const state = {};
+        boxes.forEach(function (box) {
+          if (box.checked) state[box.dataset.id] = true;
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const done = boxes.filter(function (b) { return b.checked; }).length;
+        progressText.textContent = done + ' / ' + boxes.length;
+      }
+
+      const initial = loadState();
+      boxes.forEach(function (box) {
+        box.checked = Boolean(initial[box.dataset.id]);
+        box.addEventListener('change', saveState);
+      });
+      resetBtn.addEventListener('click', function () {
+        boxes.forEach(function (b) { b.checked = false; });
+        saveState();
+      });
+      updateProgress();
+    })();
+  </script>
+</body>
+</html>
