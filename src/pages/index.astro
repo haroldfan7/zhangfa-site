@@ -1,21 +1,97 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ToolRow from '../components/ToolRow.astro';
+import NoteRow from '../components/NoteRow.astro';
 import { siteConfig } from '../config/site';
+import { getFeaturedTools, getPublishedNotes } from '../lib/content-utils';
 import { withBase } from '../lib/paths';
+
+const featuredTools = await getFeaturedTools(6);
+const recentNotes = (await getPublishedNotes()).slice(0, 5);
+const headlineLines = siteConfig.homeHeadline.split('\n');
+
+const contactLinks = [
+  { label: '邮件交流', href: `mailto:${siteConfig.email}`, external: false },
+  ...(siteConfig.githubUrl
+    ? [{ label: 'GitHub', href: siteConfig.githubUrl, external: true }]
+    : []),
+  ...(siteConfig.enableRss
+    ? [{ label: 'RSS 订阅', href: withBase('/rss.xml'), external: false }]
+    : []),
+];
 ---
 
-<!DOCTYPE html>
-<html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{siteConfig.siteTitle}</title>
-    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
-  </head>
-  <body>
-    <main>
-      <h1>{siteConfig.brandName}</h1>
-      <p>{siteConfig.availabilityLabel}</p>
-      <p>{siteConfig.disclaimerFull}</p>
-    </main>
-  </body>
-</html>
+<BaseLayout
+  title={siteConfig.siteTitle}
+  description={siteConfig.siteDescription}
+  canonicalPath="/"
+  activeNav="home"
+>
+  <section class="intro">
+    <div class="availability">{siteConfig.availabilityLabel}</div>
+    <h1>
+      {
+        headlineLines.map((line, index) => (
+          <>
+            {line}
+            {index < headlineLines.length - 1 && <br />}
+          </>
+        ))
+      }
+    </h1>
+    <p>{siteConfig.homeIntro}</p>
+    <div class="intro-links">
+      <a href={withBase('/tools')}>看看这些工具 →</a>
+      <a href={withBase('/notes')}>从文章开始读</a>
+    </div>
+  </section>
+
+  <section class="section" id="tools">
+    <div class="section-title">
+      <h2>一些可以复用的工具</h2>
+      <a class="section-more" href={withBase('/tools')}>TOOLS &amp; SOP · 全部 →</a>
+    </div>
+    {featuredTools.map((tool) => <ToolRow tool={tool} />)}
+  </section>
+
+  <section class="section section-divided" id="notes">
+    <div class="section-title">
+      <h2>最近写下</h2>
+      <a class="section-more" href={withBase('/notes')}>NOTES · 全部 →</a>
+    </div>
+    <div>
+      {recentNotes.map((note) => <NoteRow note={note} />)}
+    </div>
+  </section>
+
+  <section class="about-split" id="about">
+    <div>
+      <h2>关于本站</h2>
+      <p>{siteConfig.aboutSummary}</p>
+      <a class="text-link" href={withBase('/about')} style="display: inline-block; margin-top: 12px;">
+        阅读建站说明 →
+      </a>
+    </div>
+    <div>
+      <h2>保持联系</h2>
+      <div class="about-links">
+        {
+          contactLinks.map((item, idx) => (
+            <>
+              {idx > 0 && ' \u00A0/\u00A0 '}
+              <a
+                href={item.href}
+                target={item.external ? '_blank' : undefined}
+                rel={item.external ? 'noopener noreferrer' : undefined}
+              >
+                {item.label}
+              </a>
+            </>
+          ))
+        }
+        <br />
+        {siteConfig.disclaimerShort}
+      </div>
+    </div>
+  </section>
+</BaseLayout>
