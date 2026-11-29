@@ -26,6 +26,7 @@ const contactLinks = [
   description={siteConfig.siteDescription}
   canonicalPath="/"
   activeNav="home"
+  wide={true}
 >
   <section class="intro">
     <div class="availability">{siteConfig.availabilityLabel}</div>
@@ -46,23 +47,25 @@ const contactLinks = [
     </div>
   </section>
 
-  <section class="section" id="tools">
-    <div class="section-title">
-      <h2>一些可以复用的工具</h2>
-      <a class="section-more" href={withBase('/tools')}>TOOLS &amp; SOP · 全部 →</a>
-    </div>
-    {featuredTools.map((tool) => <ToolRow tool={tool} />)}
-  </section>
+  <div class="home-grid">
+    <section class="section" id="tools">
+      <div class="section-title">
+        <h2>一些可以复用的工具</h2>
+        <a class="section-more" href={withBase('/tools')}>TOOLS &amp; SOP · 全部 →</a>
+      </div>
+      {featuredTools.map((tool) => <ToolRow tool={tool} />)}
+    </section>
 
-  <section class="section section-divided" id="notes">
-    <div class="section-title">
-      <h2>最近写下</h2>
-      <a class="section-more" href={withBase('/notes')}>NOTES · 全部 →</a>
-    </div>
-    <div>
-      {recentNotes.map((note) => <NoteRow note={note} />)}
-    </div>
-  </section>
+    <aside class="notes-sidebar" id="notes" aria-label="最近写下">
+      <div class="section-title">
+        <h2>最近写下</h2>
+        <a class="section-more" href={withBase('/notes')}>NOTES · 全部 →</a>
+      </div>
+      <div class="notes-sidebar-list">
+        {recentNotes.map((note) => <NoteRow note={note} />)}
+      </div>
+    </aside>
+  </div>
 
   <section class="about-split" id="about">
     <div>
