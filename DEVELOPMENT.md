@@ -146,7 +146,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **T01** | Stage 1 | Astro 静态底座、单点配置 `site.ts`、基础核验脚本与 GitHub Actions CI | 无 | 无 | `npm run verify` | `[x]` |
 | **T02** | Stage 2 | 极简博客风 CSS 体系、公共布局骨架与免责页脚 | `T01` | `T03` | `npm run verify` | `[x]` |
-| **T03** | Stage 2 | 内容集合 Schema 与 Obsidian 语法解析管线 | `T01` | `T02` | `npm run verify` | `[ ]` |
+| **T03** | Stage 2 | 内容集合 Schema 与 Obsidian 语法解析管线 | `T01` | `T02` | `npm run verify` | `[x]` |
 | **T04** | Stage 3 | 独立单页 HTML 工具、下载包与 Obsidian 示例内容种子 | `T03` | 无 | `npm run verify` | `[ ]` |
 | **T05** | Stage 4 | 工具与 SOP 库模块（分类筛选 + 双入口列表 + 详情页） | `T02, T03, T04` | `T06` | `npm run verify` | `[ ]` |
 | **T06** | Stage 4 | 文章专栏模块（分类筛选 + 阅读页 + TOC + 图片灯箱） | `T02, T03, T04` | `T05` | `npm run verify` | `[ ]` |
