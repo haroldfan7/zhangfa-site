@@ -1,16 +1,36 @@
 :root {
-  --bg: #fdfdfc;
-  --surface: #f7f7f5;
-  --ink: #252525;
-  --secondary: #666666;
-  --muted: #888888;
-  --light: #999999;
-  --line: #e8e8e6;
-  --accent: #345d52;
+  --bg: #e8eef4;
+  --surface: #dce4ed;
+  --ink: #1b222b;
+  --secondary: #4a5666;
+  --muted: #687587;
+  --light: #8793a3;
+  --line: #d2dce6;
+  --link-line: #a2b0c0;
+  --about-link-line: #d2dce6;
+  --accent: #2b4e6e;
   --warning: #8b5a2b;
+  --backdrop: rgba(27, 34, 43, 0.72);
   --font-serif: "LXGW WenKai Screen", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", Georgia, serif;
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #181a19;
+  --surface: #212422;
+  --ink: #eae7e1;
+  --secondary: #b4b1a9;
+  --muted: #8f8c84;
+  --light: #727069;
+  --line: #2d312f;
+  --link-line: #4b524e;
+  --about-link-line: #2d312f;
+  --accent: #73b09b;
+  --warning: #d09b63;
+  --backdrop: rgba(12, 13, 13, 0.8);
+  color-scheme: dark;
 }
 
 *,
@@ -95,6 +115,27 @@ a {
   border-bottom-color: var(--ink);
 }
 
+.theme-toggle {
+  appearance: none;
+  background: none;
+  border: none;
+  border-left: 1px solid var(--line);
+  padding: 0 0 2px 18px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--accent);
+}
+
 /* Home Intro */
 .intro {
   padding: 68px 0 64px;
@@ -150,7 +191,7 @@ a {
   font-size: 14px;
   color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid #bcbcbc;
+  border-bottom: 1px solid var(--link-line);
   padding-bottom: 3px;
   transition: border-color 0.15s ease, color 0.15s ease;
 }
@@ -327,7 +368,7 @@ a {
   font-size: 13px;
   color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid #c8c8c4;
+  border-bottom: 1px solid var(--link-line);
   padding-bottom: 2px;
   white-space: nowrap;
   transition: color 0.15s ease, border-color 0.15s ease;
@@ -461,7 +502,7 @@ a {
 .about-links a {
   color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid #d4d4d0;
+  border-bottom: 1px solid var(--about-link-line);
   padding-bottom: 2px;
 }
 
@@ -775,7 +816,7 @@ dialog.lightbox {
 }
 
 dialog.lightbox::backdrop {
-  background: rgba(37, 37, 37, 0.72);
+  background: var(--backdrop);
 }
 
 .lightbox-inner {
@@ -892,7 +933,12 @@ dialog.lightbox::backdrop {
   }
 
   .nav {
-    gap: 16px;
+    gap: 14px;
+  }
+
+  .theme-toggle {
+    padding-left: 12px;
+    font-size: 13px;
   }
 
   .intro {
