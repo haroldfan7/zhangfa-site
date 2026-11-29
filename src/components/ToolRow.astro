@@ -1,0 +1,58 @@
+---
+import type { ToolEntry } from '../lib/content-utils';
+import { formatToolNumber, formatYearMonth } from '../lib/content-utils';
+import { withBase } from '../lib/paths';
+
+export interface Props {
+  tool: ToolEntry;
+  showCategory?: boolean;
+}
+
+const { tool, showCategory = false } = Astro.props;
+const { title, order, summary, category, formatLabel, ruleBaseline, updatedAt, webUrl, downloadUrl } =
+  tool.data;
+---
+
+<article class="tool-row" data-category={category}>
+  <span class="tool-num">{formatToolNumber(order)}</span>
+  <div class="tool-main">
+    <h3>
+      <a class="tool-title-link" href={withBase(`/tools/${tool.id}`)}>
+        {title}
+      </a>
+    </h3>
+    <p>{summary}</p>
+    <div class="tool-meta">
+      {showCategory && `${category} · `}
+      {formatLabel} · {ruleBaseline} · 更新于 {formatYearMonth(updatedAt)}
+    </div>
+  </div>
+  <div class="tool-actions">
+    {
+      webUrl && (
+        <a
+          class="action-link action-link-primary"
+          href={withBase(webUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          打开网页 ↗
+        </a>
+      )
+    }
+    {
+      downloadUrl && (
+        <a class="action-link" href={withBase(downloadUrl)} download>
+          下载 ↓
+        </a>
+      )
+    }
+    {
+      !webUrl && !downloadUrl && (
+        <a class="action-link" href={withBase(`/tools/${tool.id}`)}>
+          查看详情 →
+        </a>
+      )
+    }
+  </div>
+</article>

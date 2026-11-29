@@ -1,0 +1,93 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { siteConfig } from '../../config/site';
+import { formatDate, getPublishedTools, type ToolEntry } from '../../lib/content-utils';
+import { withBase } from '../../lib/paths';
+
+export async function getStaticPaths() {
+  const tools = await getPublishedTools();
+  return tools.map((tool) => ({
+    params: { slug: tool.id },
+    props: { tool },
+  }));
+}
+
+interface Props {
+  tool: ToolEntry;
+}
+
+const { tool } = Astro.props;
+const { Content } = await render(tool);
+const {
+  title,
+  summary,
+  category,
+  formatLabel,
+  ruleBaseline,
+  updatedAt,
+  webUrl,
+  downloadUrl,
+  repoUrl,
+} = tool.data;
+---
+
+<BaseLayout
+  title={`${title} · ${siteConfig.brandName}`}
+  description={summary}
+  ogType="article"
+  canonicalPath={`/tools/${tool.id}`}
+  activeNav="tools"
+>
+  <header class="entry-header">
+    <a class="back-link" href={withBase('/tools')}>← 返回工具与 SOP 库</a>
+    <h1>{title}</h1>
+    <div class="entry-meta">
+      <span>{category}</span>
+      <span>形态：{formatLabel}</span>
+      <span class="entry-rule">{ruleBaseline}</span>
+      <span>更新于 {formatDate(updatedAt)}</span>
+    </div>
+    <div class="entry-actions-bar">
+      {
+        webUrl && (
+          <a
+            class="btn-minimal btn-minimal-accent"
+            href={withBase(webUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            打开可视化网页 ↗
+          </a>
+        )
+      }
+      {
+        downloadUrl && (
+          <a class="btn-minimal" href={withBase(downloadUrl)} download>
+            下载配套文件包 ↓
+          </a>
+        )
+      }
+      {
+        repoUrl && (
+          <a
+            class="btn-minimal"
+            href={repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub 项目主页 ↗
+          </a>
+        )
+      }
+    </div>
+  </header>
+
+  <article class="prose">
+    <Content />
+  </article>
+
+  <aside class="entry-disclaimer" aria-label="法律免责声明">
+    <strong>法律免责与规则时效提示：</strong>{siteConfig.disclaimerFull}
+  </aside>
+</BaseLayout>
