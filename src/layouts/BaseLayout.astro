@@ -56,6 +56,15 @@ const identitySuffix =
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <script is:inline>
+      (() => {
+        try {
+          if (localStorage.getItem('zhangfa-theme') === 'dark') {
+            document.documentElement.dataset.theme = 'dark';
+          }
+        } catch {}
+      })();
+    </script>
     {
       siteConfig.analytics.enabled &&
         siteConfig.analytics.provider === 'cloudflare' &&
@@ -92,6 +101,15 @@ const identitySuffix =
               );
             })
           }
+          <button
+            type="button"
+            class="theme-toggle"
+            id="theme-toggle"
+            aria-label="切换日间与夜间模式"
+            aria-pressed="false"
+          >
+            夜间模式
+          </button>
         </nav>
       </header>
 
@@ -107,5 +125,31 @@ const identitySuffix =
         <p class="footer-disclaimer">{siteConfig.disclaimerFull}</p>
       </footer>
     </div>
+
+    <script is:inline>
+      (() => {
+        const btn = document.getElementById('theme-toggle');
+        if (!btn) return;
+        const root = document.documentElement;
+        const sync = () => {
+          const isDark = root.dataset.theme === 'dark';
+          btn.textContent = isDark ? '日间模式' : '夜间模式';
+          btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+        };
+        sync();
+        btn.addEventListener('click', () => {
+          const nextDark = root.dataset.theme !== 'dark';
+          if (nextDark) {
+            root.dataset.theme = 'dark';
+          } else {
+            delete root.dataset.theme;
+          }
+          try {
+            localStorage.setItem('zhangfa-theme', nextDark ? 'dark' : 'light');
+          } catch {}
+          sync();
+        });
+      })();
+    </script>
   </body>
 </html>
