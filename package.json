@@ -16,5 +16,8 @@
     "@astrojs/rss": "^4.0.19",
     "astro": "^5.18.2",
     "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
   }
 }
