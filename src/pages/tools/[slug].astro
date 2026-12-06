@@ -48,39 +48,85 @@ const {
       <span class="entry-rule">{ruleBaseline}</span>
       <span>更新于 {formatDate(updatedAt)}</span>
     </div>
-    <div class="entry-actions-bar">
-      {
-        webUrl && (
-          <a
-            class="btn-minimal btn-minimal-accent"
-            href={withBase(webUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            打开可视化网页 ↗
-          </a>
-        )
-      }
-      {
-        downloadUrl && (
-          <a class="btn-minimal" href={withBase(downloadUrl)} download>
-            下载配套文件包 ↓
-          </a>
-        )
-      }
-      {
-        repoUrl && (
-          <a
-            class="btn-minimal"
-            href={repoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub 项目主页 ↗
-          </a>
-        )
-      }
-    </div>
+    {
+      (webUrl || downloadUrl || repoUrl) && (
+        <div class="entry-actions-bar">
+          <div class="action-group action-group-lg">
+            {
+              webUrl && (
+                <a
+                  class="action-item action-item-primary"
+                  href={withBase(webUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>打开可视化网页</span>
+                  <svg
+                    class="action-icon action-icon-external"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 11L11 5" />
+                    <path d="M6.25 5H11v4.75" />
+                  </svg>
+                </a>
+              )
+            }
+            {
+              downloadUrl && (
+                <a class="action-item" href={withBase(downloadUrl)} download>
+                  <span>下载配套文件包</span>
+                  <svg
+                    class="action-icon action-icon-download"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8 3.25v7" />
+                    <path d="M5.25 7.75L8 10.5l2.75-2.75" />
+                    <path d="M4.25 13h7.5" />
+                  </svg>
+                </a>
+              )
+            }
+            {
+              repoUrl && (
+                <a
+                  class="action-item"
+                  href={repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>GitHub 项目主页</span>
+                  <svg
+                    class="action-icon action-icon-external"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 11L11 5" />
+                    <path d="M6.25 5H11v4.75" />
+                  </svg>
+                </a>
+              )
+            }
+          </div>
+        </div>
+      )
+    }
   </header>
 
   <article class="prose">

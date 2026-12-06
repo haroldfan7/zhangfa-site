@@ -28,31 +28,73 @@ const { title, order, summary, category, formatLabel, ruleBaseline, updatedAt, w
     </div>
   </div>
   <div class="tool-actions">
-    {
-      webUrl && (
-        <a
-          class="action-link action-link-primary"
-          href={withBase(webUrl)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          打开网页 ↗
-        </a>
-      )
-    }
-    {
-      downloadUrl && (
-        <a class="action-link" href={withBase(downloadUrl)} download>
-          下载 ↓
-        </a>
-      )
-    }
-    {
-      !webUrl && !downloadUrl && (
-        <a class="action-link" href={withBase(`/tools/${tool.id}`)}>
-          查看详情 →
-        </a>
-      )
-    }
+    <div class="action-group">
+      {
+        webUrl && (
+          <a
+            class="action-item action-item-primary"
+            href={withBase(webUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>打开网页</span>
+            <svg
+              class="action-icon action-icon-external"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 11L11 5" />
+              <path d="M6.25 5H11v4.75" />
+            </svg>
+          </a>
+        )
+      }
+      {
+        downloadUrl && (
+          <a class="action-item" href={withBase(downloadUrl)} download>
+            <span>下载</span>
+            <svg
+              class="action-icon action-icon-download"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 3.25v7" />
+              <path d="M5.25 7.75L8 10.5l2.75-2.75" />
+              <path d="M4.25 13h7.5" />
+            </svg>
+          </a>
+        )
+      }
+      {
+        !webUrl && !downloadUrl && (
+          <a class="action-item" href={withBase(`/tools/${tool.id}`)}>
+            <span>查看详情</span>
+            <svg
+              class="action-icon action-icon-arrow"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3.5 8h9" />
+              <path d="M8.75 4.25L12.5 8l-3.75 3.75" />
+            </svg>
+          </a>
+        )
+      }
+    </div>
   </div>
 </article>
