@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,28 +13,54 @@ function getArgValue(flag) {
   return args[idx + 1];
 }
 
-const skipDateBump = args.includes('--no-date');
-const cliSource = getArgValue('--source');
+function getAllArgValues(flag) {
+  const values = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === flag && i + 1 < args.length) {
+      values.push(args[i + 1]);
+      i += 1;
+    }
+  }
+  return values;
+}
 
+const checkOnly = args.includes('--check');
+const forceSync = args.includes('--force');
+const skipDateBump = args.includes('--no-date');
+const toolFilter = getArgValue('--tool');
+const cliLegacySource = getArgValue('--source');
+const summaryFilePath = getArgValue('--summary-file');
+
+const sourceMap = new Map();
+for (const pair of getAllArgValues('--source-map')) {
+  const eqIdx = pair.indexOf('=');
+  if (eqIdx <= 0) {
+    throw new Error(`Invalid --source-map format "${pair}". Expected <toolId>=<path>.`);
+  }
+  sourceMap.set(pair.slice(0, eqIdx), pair.slice(eqIdx + 1));
+}
+
+const REGISTRY_PATH = path.join(rootDir, 'config', 'tool-registry.json');
+const STATE_PATH = path.join(rootDir, 'config', 'tool-sync-state.json');
 const EXCLUDED_NAMES = new Set(['.DS_Store', 'tests', '.git', 'node_modules']);
 
-const TOOL_SYNCS = [
-  {
-    id: 'share-reduction',
-    sourceDir:
-      cliSource ||
-      process.env.SHARE_REDUCTION_SRC ||
-      path.resolve(rootDir, '..', '减持自动化项目', '减持合规可视化系统'),
-    requiredFiles: ['index.html', 'css/styles.css', 'css/print.css', 'js/app.js'],
-    webTargetDir: path.join(rootDir, 'public', 'sops', 'share-reduction'),
-    webIncludes: ['index.html', 'css', 'js'],
-    zipTargetPath: path.join(rootDir, 'public', 'downloads', 'share-reduction-tool.zip'),
-    zipRootFolderName: '减持合规可视化系统',
-    zipIncludes: ['index.html', 'README.md', 'css', 'js'],
-    toolMarkdownPath: path.join(rootDir, 'content', 'tools', '01-share-reduction.md'),
-    backHref: '../../tools/01-share-reduction',
-  },
-];
+const DEFAULT_MANIFEST = {
+  schemaVersion: 1,
+  entryDir: '',
+  ruleBaseline: 'auto',
+  ruleBaselineSourceFile: 'index.html',
+  ruleBaselinePattern: 'v(\\d{4}\\.\\d{2})',
+  ruleBaselineFallback: '',
+  requiredFiles: ['index.html', 'css/styles.css', 'css/print.css', 'js/app.js'],
+  webIncludes: ['index.html', 'css', 'js'],
+  zipRootFolderName: '减持合规可视化系统',
+  zipIncludes: ['index.html', 'README.md', 'css', 'js'],
+};
+
+function readJsonIfExists(filePath, fallback) {
+  if (!fs.existsSync(filePath)) return fallback;
+  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+}
 
 function copyFiltered(srcPath, destPath) {
   const name = path.basename(srcPath);
@@ -50,6 +77,88 @@ function copyFiltered(srcPath, destPath) {
 
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.copyFileSync(srcPath, destPath);
+}
+
+function collectFilteredFiles(baseDir, relTargets) {
+  const relFiles = new Set();
+
+  function walk(absPath, relPath) {
+    const name = path.basename(absPath);
+    if (EXCLUDED_NAMES.has(name)) return;
+    if (!fs.existsSync(absPath)) return;
+
+    const stat = fs.statSync(absPath);
+    if (stat.isDirectory()) {
+      for (const entry of fs.readdirSync(absPath).sort()) {
+        walk(path.join(absPath, entry), relPath ? `${relPath}/${entry}` : entry);
+      }
+      return;
+    }
+
+    relFiles.add(relPath);
+  }
+
+  for (const target of relTargets) {
+    const normalized = target.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    walk(path.join(baseDir, normalized), normalized);
+  }
+
+  return Array.from(relFiles).sort();
+}
+
+function computeProductFingerprint(entryDir, manifest) {
+  const whitelist = Array.from(
+    new Set([...(manifest.webIncludes || []), ...(manifest.zipIncludes || [])])
+  );
+  const files = collectFilteredFiles(entryDir, whitelist);
+  const hash = crypto.createHash('sha256');
+  for (const rel of files) {
+    hash.update(`FILE:${rel}\n`);
+    hash.update(fs.readFileSync(path.join(entryDir, rel)));
+    hash.update('\n');
+  }
+  return {
+    fingerprint: hash.digest('hex'),
+    fileCount: files.length,
+  };
+}
+
+function detectRuleBaseline(entryDir, manifest) {
+  const explicit = typeof manifest.ruleBaseline === 'string' ? manifest.ruleBaseline.trim() : '';
+  if (explicit && explicit.toLowerCase() !== 'auto') {
+    return explicit.replace(/^规则基准\s*/, '').trim();
+  }
+
+  const sourceFile = manifest.ruleBaselineSourceFile || 'index.html';
+  const patternText = manifest.ruleBaselinePattern || 'v(\\d{4}\\.\\d{2})';
+  const sourcePath = path.join(entryDir, sourceFile);
+  if (fs.existsSync(sourcePath)) {
+    const content = fs.readFileSync(sourcePath, 'utf8');
+    const regex = new RegExp(patternText);
+    const match = content.match(regex);
+    if (match && match[1]) {
+      return match[1].trim();
+    }
+  }
+
+  return (manifest.ruleBaselineFallback || '').trim();
+}
+
+function detectGitCommitSha(repoDir) {
+  if (process.env.UPSTREAM_SOURCE_SHA) {
+    return process.env.UPSTREAM_SOURCE_SHA.trim();
+  }
+  if (!fs.existsSync(path.join(repoDir, '.git'))) {
+    return '';
+  }
+  try {
+    return execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
 }
 
 function dirByteSize(dir) {
@@ -117,21 +226,22 @@ function injectHubComplianceBar(htmlPath, backHref) {
   fs.writeFileSync(htmlPath, html, 'utf8');
 }
 
-function buildOfflineZip(spec) {
+function buildOfflineZip(entryDir, manifest, zipTargetPath) {
   const stageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'zhangfa-sync-'));
   try {
-    const folderDir = path.join(stageRoot, spec.zipRootFolderName);
+    const folderName = manifest.zipRootFolderName || path.basename(entryDir);
+    const folderDir = path.join(stageRoot, folderName);
     fs.mkdirSync(folderDir, { recursive: true });
-    for (const rel of spec.zipIncludes) {
-      const src = path.join(spec.sourceDir, rel);
+    for (const rel of manifest.zipIncludes || []) {
+      const src = path.join(entryDir, rel);
       if (fs.existsSync(src)) {
         copyFiltered(src, path.join(folderDir, rel));
       }
     }
 
-    fs.mkdirSync(path.dirname(spec.zipTargetPath), { recursive: true });
-    fs.rmSync(spec.zipTargetPath, { force: true });
-    execFileSync('zip', ['-r', '-q', spec.zipTargetPath, spec.zipRootFolderName], {
+    fs.mkdirSync(path.dirname(zipTargetPath), { recursive: true });
+    fs.rmSync(zipTargetPath, { force: true });
+    execFileSync('zip', ['-r', '-q', zipTargetPath, folderName], {
       cwd: stageRoot,
     });
   } finally {
@@ -139,56 +249,226 @@ function buildOfflineZip(spec) {
   }
 }
 
-function updateToolUpdatedDate(mdPath) {
+function updateToolFrontmatter(mdPath, { ruleBaseline, bumpDate }) {
   if (!fs.existsSync(mdPath)) return;
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
-  const content = fs.readFileSync(mdPath, 'utf8');
-  const next = content.replace(/^updatedAt:\s*\d{4}-\d{2}-\d{2}/m, `updatedAt: ${today}`);
-  if (next !== content) {
-    fs.writeFileSync(mdPath, next, 'utf8');
-    console.log(`[sync]   updatedAt -> ${today} in ${path.relative(rootDir, mdPath)}`);
+  let content = fs.readFileSync(mdPath, 'utf8');
+  let changed = false;
+
+  if (bumpDate) {
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+    const next = content.replace(/^updatedAt:\s*\d{4}-\d{2}-\d{2}/m, `updatedAt: ${today}`);
+    if (next !== content) {
+      content = next;
+      changed = true;
+      console.log(`[sync]   updatedAt -> ${today} in ${path.relative(rootDir, mdPath)}`);
+    }
+  }
+
+  if (ruleBaseline) {
+    const label = ruleBaseline.startsWith('规则基准') ? ruleBaseline : `规则基准 ${ruleBaseline}`;
+    const next = content.replace(/^ruleBaseline:\s*.+$/m, `ruleBaseline: ${label}`);
+    if (next !== content) {
+      content = next;
+      changed = true;
+      console.log(`[sync]   ruleBaseline -> ${label} in ${path.relative(rootDir, mdPath)}`);
+    }
+  }
+
+  if (changed) {
+    fs.writeFileSync(mdPath, content, 'utf8');
   }
 }
 
-function syncOneTool(spec) {
-  if (!fs.existsSync(spec.sourceDir)) {
+function resolveToolSource(entry) {
+  const mappedPath = sourceMap.get(entry.id);
+  const envVar = `${entry.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_SRC`;
+  const rawCandidate =
+    mappedPath ||
+    cliLegacySource ||
+    process.env[envVar] ||
+    path.resolve(rootDir, entry.localFallbackRepoDir || '');
+
+  const resolvedPath = path.resolve(rootDir, rawCandidate);
+  if (!fs.existsSync(resolvedPath)) {
     throw new Error(
-      `Source directory not found: ${spec.sourceDir}\n` +
-        'Pass --source <path> or set SHARE_REDUCTION_SRC if located elsewhere.'
+      `Source directory not found for "${entry.id}": ${resolvedPath}\n` +
+        `Pass --source-map ${entry.id}=<repoDir> or set ${envVar}.`
     );
   }
 
-  for (const rel of spec.requiredFiles) {
-    const reqPath = path.join(spec.sourceDir, rel);
+  const manifestRel = entry.manifestPath || 'tool-manifest.json';
+  const manifestPath = path.join(resolvedPath, manifestRel);
+  let manifest = { ...DEFAULT_MANIFEST };
+  let repoDir = resolvedPath;
+  let entryDir = resolvedPath;
+
+  if (fs.existsSync(manifestPath)) {
+    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest = { ...DEFAULT_MANIFEST, ...parsed };
+    entryDir = manifest.entryDir ? path.join(resolvedPath, manifest.entryDir) : resolvedPath;
+  } else if (entry.defaultEntryDir && fs.existsSync(path.join(resolvedPath, entry.defaultEntryDir))) {
+    entryDir = path.join(resolvedPath, entry.defaultEntryDir);
+  } else {
+    repoDir = path.dirname(resolvedPath);
+    const parentManifest = path.join(repoDir, manifestRel);
+    if (fs.existsSync(parentManifest)) {
+      const parsed = JSON.parse(fs.readFileSync(parentManifest, 'utf8'));
+      manifest = { ...DEFAULT_MANIFEST, ...parsed };
+    }
+  }
+
+  return { repoDir, entryDir, manifest };
+}
+
+function processTool(entry, state) {
+  const { repoDir, entryDir, manifest } = resolveToolSource(entry);
+
+  for (const rel of manifest.requiredFiles || []) {
+    const reqPath = path.join(entryDir, rel);
     if (!fs.existsSync(reqPath)) {
-      throw new Error(`Missing required source file: ${reqPath}`);
+      throw new Error(`Missing required source file for "${entry.id}": ${reqPath}`);
     }
   }
 
-  fs.rmSync(spec.webTargetDir, { recursive: true, force: true });
-  fs.mkdirSync(spec.webTargetDir, { recursive: true });
-  for (const rel of spec.webIncludes) {
-    const src = path.join(spec.sourceDir, rel);
+  const webTargetDir = path.resolve(rootDir, entry.webTargetDir);
+  const zipTargetPath = path.resolve(rootDir, entry.zipTargetPath);
+  const toolMarkdownPath = path.resolve(rootDir, entry.toolMarkdownPath);
+
+  const { fingerprint, fileCount } = computeProductFingerprint(entryDir, manifest);
+  const ruleBaseline = detectRuleBaseline(entryDir, manifest);
+  const sourceSha = detectGitCommitSha(repoDir);
+  const prev = state.tools?.[entry.id] || null;
+
+  const targetsMissing =
+    !fs.existsSync(path.join(webTargetDir, 'index.html')) || !fs.existsSync(zipTargetPath);
+
+  const reasons = [];
+  if (forceSync) reasons.push('forced');
+  if (!prev) reasons.push('initial-sync');
+  else {
+    if (prev.fingerprint !== fingerprint) reasons.push('files-changed');
+    if (ruleBaseline && prev.ruleBaseline !== ruleBaseline) reasons.push('baseline-changed');
+  }
+  if (targetsMissing) reasons.push('target-missing');
+
+  const needsUpdate = reasons.length > 0;
+  const result = {
+    id: entry.id,
+    repo: entry.repo,
+    changed: needsUpdate,
+    reasons,
+    fileCount,
+    fingerprint,
+    previousFingerprint: prev?.fingerprint || '',
+    ruleBaseline,
+    previousRuleBaseline: prev?.ruleBaseline || '',
+    sourceSha,
+  };
+
+  if (!needsUpdate) {
+    console.log(
+      `[scan]   ${entry.id}: up-to-date (sha256=${fingerprint.slice(0, 12)}, baseline=${ruleBaseline || 'n/a'}, files=${fileCount})`
+    );
+    return result;
+  }
+
+  if (checkOnly) {
+    console.log(
+      `[scan]   ${entry.id}: UPDATE DETECTED (${reasons.join(', ')}; sha256=${fingerprint.slice(0, 12)}, baseline=${ruleBaseline || 'n/a'})`
+    );
+    return result;
+  }
+
+  fs.rmSync(webTargetDir, { recursive: true, force: true });
+  fs.mkdirSync(webTargetDir, { recursive: true });
+  for (const rel of manifest.webIncludes || []) {
+    const src = path.join(entryDir, rel);
     if (fs.existsSync(src)) {
-      copyFiltered(src, path.join(spec.webTargetDir, rel));
+      copyFiltered(src, path.join(webTargetDir, rel));
     }
   }
 
-  injectHubComplianceBar(path.join(spec.webTargetDir, 'index.html'), spec.backHref);
-  buildOfflineZip(spec);
+  injectHubComplianceBar(path.join(webTargetDir, 'index.html'), entry.backHref);
+  buildOfflineZip(entryDir, manifest, zipTargetPath);
+  updateToolFrontmatter(toolMarkdownPath, {
+    ruleBaseline,
+    bumpDate: !skipDateBump,
+  });
 
-  if (!skipDateBump) {
-    updateToolUpdatedDate(spec.toolMarkdownPath);
-  }
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' });
+  state.tools[entry.id] = {
+    fingerprint,
+    ruleBaseline,
+    sourceSha,
+    syncedAt: today,
+  };
 
-  const webBytes = dirByteSize(spec.webTargetDir);
-  const zipBytes = fs.statSync(spec.zipTargetPath).size;
+  const webBytes = dirByteSize(webTargetDir);
+  const zipBytes = fs.statSync(zipTargetPath).size;
+  result.webBytes = webBytes;
+  result.zipBytes = zipBytes;
   console.log(
-    `[sync]   ${spec.id}: web=${(webBytes / 1024).toFixed(1)} KB (${path.relative(rootDir, spec.webTargetDir)}), zip=${(zipBytes / 1024).toFixed(1)} KB (${path.relative(rootDir, spec.zipTargetPath)})`
+    `[sync]   ${entry.id}: synced (${reasons.join(', ')}) web=${(webBytes / 1024).toFixed(1)} KB, zip=${(zipBytes / 1024).toFixed(1)} KB, baseline=${ruleBaseline || 'n/a'}, sha256=${fingerprint.slice(0, 12)}`
   );
+  return result;
 }
 
-for (const spec of TOOL_SYNCS) {
-  syncOneTool(spec);
+const registry = readJsonIfExists(REGISTRY_PATH, null);
+if (!registry || !Array.isArray(registry.tools)) {
+  throw new Error(`Tool registry missing or invalid: ${REGISTRY_PATH}`);
 }
-console.log('[sync]   All external tool packages synced successfully.');
+
+const state = readJsonIfExists(STATE_PATH, { schemaVersion: 1, tools: {} });
+if (!state.tools || typeof state.tools !== 'object') {
+  state.tools = {};
+}
+
+const targetEntries = toolFilter
+  ? registry.tools.filter((t) => t.id === toolFilter)
+  : registry.tools;
+
+if (targetEntries.length === 0) {
+  throw new Error(`No registered tool matched --tool "${toolFilter}".`);
+}
+
+const results = [];
+for (const entry of targetEntries) {
+  results.push(processTool(entry, state));
+}
+
+const changedTools = results.filter((r) => r.changed);
+
+if (!checkOnly && changedTools.length > 0) {
+  const sortedTools = Object.fromEntries(
+    Object.keys(state.tools)
+      .sort()
+      .map((k) => [k, state.tools[k]])
+  );
+  fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
+  fs.writeFileSync(
+    STATE_PATH,
+    `${JSON.stringify({ schemaVersion: 1, tools: sortedTools }, null, 2)}\n`,
+    'utf8'
+  );
+  console.log(`[sync]   Updated state file: ${path.relative(rootDir, STATE_PATH)}`);
+}
+
+if (summaryFilePath) {
+  const summary = {
+    mode: checkOnly ? 'check' : 'sync',
+    changedCount: changedTools.length,
+    changedTools,
+    results,
+  };
+  fs.writeFileSync(path.resolve(rootDir, summaryFilePath), `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
+}
+
+if (checkOnly) {
+  console.log(
+    `[scan]   Completed scan of ${results.length} tool(s): ${changedTools.length} pending update(s).`
+  );
+} else if (changedTools.length === 0) {
+  console.log('[sync]   All registered external tools are already up to date.');
+} else {
+  console.log(`[sync]   Synced ${changedTools.length} external tool package(s) successfully.`);
+}

@@ -173,7 +173,7 @@
         code: "5B // BLOCK TRADE",
         title: "大宗交易通道",
         line1: ch.block_trade ? ("状态: " + ch.block_trade.status.toUpperCase()) : "任意连续90日 ≤ 2%",
-        line2: "受让方受让后锁定 6 个月",
+        line2: "受限股后续受让方锁定 6 个月",
         status: ns.step5_block || "inactive"
       },
       {
@@ -181,8 +181,8 @@
         x: 462, y: 196, w: 192, h: 94,
         code: "5C // AGREEMENT",
         title: "协议转让通道",
-        line1: ch.agreement ? ("状态: " + ch.agreement.status.toUpperCase()) : "单方 ≥ 5% · 不受破净阻断",
-        line2: truncate(q.agreementMinSingle || "比照大宗价格下限", 21),
+        line1: ch.agreement ? ch.agreement.indicator : "单方 ≥ 5% · 不受破净阻断",
+        line2: "分别核查受让比例与价格下限",
         status: ns.step5_agreement || "pass"
       },
       {
@@ -190,7 +190,7 @@
         x: 682, y: 196, w: 185, h: 94,
         code: "5D // SPECIAL",
         title: "特殊处置 / 科创询价",
-        line1: ns.step5_special === "active" ? "已启用特殊分流规则" : "常规减持（无强执/赠与）",
+        line1: ch.inquiry && ch.inquiry.selected ? "询价转让: " + ch.inquiry.status.toUpperCase() : ns.step5_special === "warn" ? "短线交易例外待核查" : ns.step5_special === "active" ? "已启用特殊分流规则" : "常规减持（无强执/赠与）",
         line2: "司法强执/扣划/赠与/ETF/询价",
         status: ns.step5_special || "inactive"
       },
@@ -209,7 +209,7 @@
         code: "STEP_06 // DISCLOSURE & TICK_19",
         title: "事前/事中/事后信披与刻度说",
         line1: ob.requiresPreDisclosure15TD
-          ? "强制 T-15 交易日预披露（区间≤3自然月）+ 2日结果/变动"
+          ? "提前15个交易日预披露，结束后2个交易日公告结果"
           : (ob.courtForce2TDNotice ? "法院强执：收到通知后 2 交易日内披露" : "法定豁免 15 交易日预披露"),
         line2: tk && (tk.crossed5Marks.length > 0 || tk.crossed1Marks.length > 0)
           ? (tk.mustSplitOrder ? "⚠ 严禁穿透5%倍数：须前后一手(±100股)拆单停牌！" : truncate(tk.reportType, 30))

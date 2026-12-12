@@ -9,6 +9,7 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview",
+    "scan:tools": "node scripts/sync-tools.mjs --check",
     "sync:tools": "node scripts/sync-tools.mjs",
     "verify": "astro check && astro build && node scripts/verify-build.mjs"
   },

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tools": [
+    {
+      "id": "share-reduction",
+      "repo": "haroldfan7/a-share-reduction-compliance",
+      "branch": "main",
+      "manifestPath": "tool-manifest.json",
+      "localFallbackRepoDir": "../减持自动化项目",
+      "defaultEntryDir": "减持合规可视化系统",
+      "webTargetDir": "public/sops/share-reduction",
+      "zipTargetPath": "public/downloads/share-reduction-tool.zip",
+      "toolMarkdownPath": "content/tools/01-share-reduction.md",
+      "backHref": "../../tools/01-share-reduction"
+    }
+  ]
+}

@@ -50,12 +50,19 @@
             '<div class="form-grid">' +
               '<div class="form-field"><label>公司总股本 (A+B+H, 股)</label><input id="mix-total" class="term-input mono" type="number" min="1" value="100000000"></div>' +
               '<div class="form-field"><label>拟减持方式</label><select id="mix-method" class="term-select"><option value="auction">集中竞价交易 (90日1%)</option><option value="block_trade">大宗交易 (90日2%)</option><option value="agreement">协议转让 (单方≥5%)</option></select></div>' +
-              '<div class="form-field"><label>90日内已减持受限股份数 (股)</label><input id="mix-used" class="term-input mono" type="number" min="0" value="0"></div>' +
+              '<div class="form-field"><label>股东合并90日已用受限额度 (股)</label><input id="mix-used" class="term-input mono" type="number" min="0" value="0"></div>' +
               '<div class="form-field"><label>本次拟减持股数 (股)</label><input id="mix-sell" class="term-input mono" type="number" min="0" value="1500000"></div>' +
               '<div class="form-field"><label>① 首发前股份 (股)</label><input id="mix-ipo" class="term-input mono" type="number" min="0" value="0"></div>' +
               '<div class="form-field"><label>② C类其他受限股 (股)</label><input id="mix-classc" class="term-input mono" type="number" min="0" value="8000000"></div>' +
               '<div class="form-field"><label>③ 参与公开发行取得股 (股)</label><input id="mix-public" class="term-input mono" type="number" min="0" value="0"></div>' +
               '<div class="form-field"><label>④ 集中竞价买入股 (股)</label><input id="mix-auc" class="term-input mono" type="number" min="0" value="2000000"></div>' +
+            '</div>' +
+            '<div id="mix-account-options">' +
+              '<label class="check-row"><input id="mix-multi-account" type="checkbox"><span>多个普通或信用证券账户（深市含托管单元），按受限股份比例分配本账户额度</span></label>' +
+              '<div id="mix-account-fields" hidden><div class="form-grid">' +
+                '<div class="form-field"><label for="mix-other-restricted">其他账户受限无限售股合计 (股，必填)</label><input id="mix-other-restricted" class="term-input mono" type="number" min="0" placeholder="仅有非受限股时填 0"></div>' +
+                '<div class="form-field"><label for="mix-account-used">本账户90日已用受限额度 (股)</label><input id="mix-account-used" class="term-input mono" type="number" min="0" placeholder="留空按股东合并已用扣减"></div>' +
+              '</div></div>' +
             '</div>' +
             '<label class="check-row" style="margin-bottom:10px;"><input id="mix-restricted" type="checkbox"><span>当前处于破发 / 破净 / 分红不达标且无已预披露计划（屏蔽受限与公开发行股）</span></label>' +
             '<div id="mix-output"></div>' +
@@ -70,7 +77,8 @@
             '</div>' +
             '<div class="form-grid">' +
               '<div class="form-field"><label>上年末持股总数 (股)</label><input id="do-last-end" class="term-input mono" type="number" min="0" value="100000"></div>' +
-              '<div class="form-field"><label>年内新增无限售股份 (股)</label><input id="do-add-unres" class="term-input mono" type="number" min="0" value="0"></div>' +
+              '<div class="form-field"><label>除权前新增无限售股 (参与送转, 股)</label><input id="do-add-unres-before" class="term-input mono" type="number" min="0" value="0"></div>' +
+              '<div class="form-field"><label>除权后新增无限售股 (不参与送转, 股)</label><input id="do-add-unres-after" class="term-input mono" type="number" min="0" value="0"></div>' +
               '<div class="form-field"><label>年内新增有限售股份 (股, 计入次年)</label><input id="do-add-res" class="term-input mono" type="number" min="0" value="50000"></div>' +
               '<div class="form-field"><label>年内权益分派送转比例 (如10转10填1)</label><input id="do-bonus" class="term-input mono" type="number" min="0" step="0.1" value="1"></div>' +
               '<div class="form-field"><label>分派除权前已减持数 (股)</label><input id="do-sold-before" class="term-input mono" type="number" min="0" value="10000"></div>' +
@@ -92,6 +100,9 @@
     }
 
     document.getElementById("btn-load-t02").addEventListener("click", function () {
+      document.getElementById("mix-multi-account").checked = false;
+      document.getElementById("mix-other-restricted").value = "";
+      document.getElementById("mix-account-used").value = "";
       document.getElementById("mix-total").value = "100000000";
       document.getElementById("mix-method").value = "auction";
       document.getElementById("mix-used").value = "0";
@@ -105,6 +116,9 @@
     });
 
     document.getElementById("btn-load-t17").addEventListener("click", function () {
+      document.getElementById("mix-multi-account").checked = false;
+      document.getElementById("mix-other-restricted").value = "";
+      document.getElementById("mix-account-used").value = "";
       document.getElementById("mix-total").value = "100000000";
       document.getElementById("mix-method").value = "auction";
       document.getElementById("mix-used").value = "0";
@@ -119,7 +133,8 @@
 
     document.getElementById("btn-load-t18").addEventListener("click", function () {
       document.getElementById("do-last-end").value = "800";
-      document.getElementById("do-add-unres").value = "0";
+      document.getElementById("do-add-unres-before").value = "0";
+      document.getElementById("do-add-unres-after").value = "0";
       document.getElementById("do-add-res").value = "0";
       document.getElementById("do-bonus").value = "0";
       document.getElementById("do-sold-before").value = "0";
@@ -130,7 +145,8 @@
 
     document.getElementById("btn-load-bonus").addEventListener("click", function () {
       document.getElementById("do-last-end").value = "100000";
-      document.getElementById("do-add-unres").value = "0";
+      document.getElementById("do-add-unres-before").value = "0";
+      document.getElementById("do-add-unres-after").value = "0";
       document.getElementById("do-add-res").value = "50000";
       document.getElementById("do-bonus").value = "1";
       document.getElementById("do-sold-before").value = "10000";
@@ -158,13 +174,21 @@
       totalShares: numVal("mix-total"),
       method: val("mix-method"),
       usedQuota90d: numVal("mix-used"),
+      isMultiAccount: checkedVal("mix-multi-account"),
+      otherAccountsRestrictedShares: val("mix-other-restricted"),
+      accountUsedQuota90d: val("mix-account-used"),
       priceOrDividendRestricted: checkedVal("mix-restricted"),
       holdings: { ipo: ipo, classC: classC, publicOffer: pub, auctionBought: auc },
       sellQty: sellQty
     });
 
     var mixOut = document.getElementById("mix-output");
-    if (mixOut) {
+    document.getElementById("mix-account-options").hidden = mixRes.shareholderLegalQuota === null;
+    document.getElementById("mix-account-fields").hidden = !checkedVal("mix-multi-account");
+    if (mixOut && mixRes.allocationIncomplete) {
+      mixOut.innerHTML = '<div class="alert-box blocked"><h3>待补齐多账户资料</h3><p>股东90日剩余总额度 ' +
+        fmtNum(mixRes.shareholderLegalQuota) + ' 股，本账户额度待核定。</p><p>' + escHtml(mixRes.warnings[0]) + '</p></div>';
+    } else if (mixOut) {
       var denom = Math.max(1, sellQty);
       var pctRes = (mixRes.deductRestricted / denom) * 100;
       var pctFree = (mixRes.deductFree / denom) * 100;
@@ -172,8 +196,14 @@
 
       var h = [];
       h.push('<div class="alert-box ' + (mixRes.isCompliant ? 'pass' : 'blocked') + '">');
-      h.push('<h3>' + (mixRes.isCompliant ? '混合扣减校验通过（合规未超额）' : '违规超额 / 比例不达标红牌预警') + '</h3>');
-      h.push('<p>90日可用受限额度：<span class="mono">' + fmtNum(mixRes.legalQuota) + '</span> 股 | 扣受限股：<span class="mono">' + fmtNum(mixRes.deductRestricted) + '</span> 股 | 扣非受限股：<span class="mono">' + fmtNum(mixRes.deductFree) + '</span> 股 | 超额：<span class="mono">' + fmtNum(mixRes.excessQty) + '</span> 股</p>');
+      h.push('<h3>' + (mixRes.isCompliant ? '数量校验通过，其他办理条件另核' : '违规超额 / 比例不达标红牌预警') + '</h3>');
+      if (mixRes.shareholderLegalQuota !== null) {
+        var ratio = mixRes.accountAllocationRatio;
+        h.push('<p>股东90日剩余总额度 ' + fmtNum(mixRes.shareholderLegalQuota) + ' 股' +
+          (ratio === null ? '' : ' · 本账户分配可用额度 ' + fmtNum(mixRes.accountLegalQuota) +
+            ' 股（占比 ' + (ratio * 100).toFixed(2) + '%）') + '</p>');
+      }
+      h.push('<p>扣受限股：<span class="mono">' + fmtNum(mixRes.deductRestricted) + '</span> 股 | 扣非受限股：<span class="mono">' + fmtNum(mixRes.deductFree) + '</span> 股 | 超额：<span class="mono">' + fmtNum(mixRes.excessQty) + '</span> 股</p>');
       h.push('</div>');
 
       h.push('<div class="stacked-bar" title="扣减构成堆叠比例条">');
@@ -208,7 +238,8 @@
     // 2. 董高 25% 测算
     var doRes = Calc.calcOfficerQuota({
       lastYearEndShares: numVal("do-last-end"),
-      addedUnrestricted: numVal("do-add-unres"),
+      addedUnrestrictedBeforeBonus: numVal("do-add-unres-before"),
+      addedUnrestrictedAfterBonus: numVal("do-add-unres-after"),
       addedRestricted: numVal("do-add-res"),
       bonusRatio: numVal("do-bonus"),
       soldBeforeBonus: numVal("do-sold-before"),
@@ -221,6 +252,10 @@
     var doOut = document.getElementById("do-output");
     if (doOut) {
       var dh = [];
+      if (doRes.excessSold) {
+        dh.push('<div class="alert-box blocked"><h3>已超额减持 ' + fmtNum(doRes.excessSold) +
+          ' 股，请停止减持</h3><p>全年上限 ' + fmtNum(doRes.maxSellable) + ' 股，剩余可用 0 股。</p></div>');
+      }
       dh.push('<div class="kpi-strip" style="border-radius:6px;border:1px solid var(--border-default);margin-bottom:10px;">');
       dh.push('<div class="kpi"><label>当年计算基数</label><strong>' + fmtNum(doRes.baseShares) + '</strong></div>');
       dh.push('<div class="kpi ' + (doRes.isUnder1000Exempt ? 'ok' : 'warn') + '"><label>累计可转额度</label><strong>' + fmtNum(doRes.maxSellable) + '</strong></div>');
@@ -228,7 +263,7 @@
       dh.push('<div class="kpi warn"><label>最严保守上限</label><strong>' + fmtNum(doRes.conservativeCap) + '</strong></div>');
       dh.push('</div>');
 
-      if (doRes.isUnder1000Exempt) {
+      if (doRes.isUnder1000Exempt && doRes.isCompliant) {
         dh.push('<div class="alert-box pass"><h3>命中 ≤1000 股一次全转豁免</h3><p>年初基数及新增无限售股后总基数不超过 1000 股，可一次性全部转让，不受 25% 比例限制。</p></div>');
       }
 
@@ -275,8 +310,8 @@
               '<button type="button" class="sec-mini-btn" id="btn-load-t04">加载 T04 (8.0%→2.5% 协议跨5%)</button>' +
             '</div>' +
             '<div class="form-grid">' +
-              '<div class="form-field"><label>减持前持股比例 (%)</label><input id="tk-pre" class="term-input mono" type="number" step="0.1" min="0" max="100" value="5.8"></div>' +
-              '<div class="form-field"><label>减持后持股比例 (%)</label><input id="tk-post" class="term-input mono" type="number" step="0.1" min="0" max="100" value="4.9"></div>' +
+              '<div class="form-field"><label>减持前持股比例 (%)</label><input id="tk-pre" class="term-input mono" type="number" step="any" min="0" max="100" value="5.8"></div>' +
+              '<div class="form-field"><label>减持后持股比例 (%)</label><input id="tk-post" class="term-input mono" type="number" step="any" min="0" max="100" value="4.9"></div>' +
               '<div class="form-field"><label>减持交易方式</label><select id="tk-method" class="term-select"><option value="auction">集中竞价交易 (二级市场)</option><option value="block_trade">大宗交易 (二级市场)</option><option value="agreement">协议转让</option></select></div>' +
               '<div class="form-field"><label>公司总股本 (计算±100股前后一手)</label><input id="tk-total" class="term-input mono" type="number" min="0" value="100000000"></div>' +
             '</div>' +
@@ -419,7 +454,7 @@
       for (var si = 0; si < tkRes.splitStops.length; si += 1) {
         var sp = tkRes.splitStops[si];
         if (sp.targetSharesAtStop !== null) {
-          th.push('<li><span class="code-pill">STOP_' + sp.mark + '%</span>须在持股 ' + fmtNum(sp.minSharesWithOneLot) + ' ～ ' + fmtNum(sp.maxSharesWithOneLot) + ' 股（目标 ' + fmtNum(sp.targetSharesAtStop) + ' 股 ±100 股）处拆单停牌披露</li>');
+          th.push('<li><span class="code-pill">STOP_' + sp.mark + '%</span>须在持股 ' + fmtNum(sp.minSharesWithOneLot) + ' ～ ' + fmtNum(sp.maxSharesWithOneLot) + ' 股内暂停买卖并披露</li>');
         }
       }
       if (tkRes.transfereeNote) {

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "tools": {
+    "share-reduction": {
+      "fingerprint": "fe53eb403686057119bfcef9815880f090c5b82fe3a9d3d2c048b9e782e951dc",
+      "ruleBaseline": "2026.12",
+      "sourceSha": "0b412c47df941c2179d3bb564ab3243f264420e4",
+      "syncedAt": "2026-12-12"
+    }
+  }
+}

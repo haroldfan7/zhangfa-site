@@ -174,7 +174,7 @@
       szseBtn.className = "mtag toggle-tag" + (currentState.showSzseDiff ? " on" : "");
     }
     if (badge) {
-      badge.textContent = isStar ? "SSE STAR · v2026.07" : "SSE MAIN · v2026.07";
+      badge.textContent = root.RULES_DATA.versionTag.replace("MAIN", isStar ? "STAR" : "MAIN");
     }
   }
 

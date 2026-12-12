@@ -36,6 +36,8 @@
     { id: "all", label: "全部资料" },
     { id: "faq", label: "《一本通》33问" },
     { id: "cases", label: "典型违规案例" },
+    { id: "agree", label: "《协议转让办理指引》" },
+    { id: "short", label: "《短线交易监管规定》" },
     { id: "sse15", label: "《上交所 15 号》" },
     { id: "sse8", label: "《上交所 8 号》" },
     { id: "csrc_reduce", label: "《减持暂行办法》" },
@@ -165,6 +167,8 @@
     if (/^(sec|comp)_/.test(id)) return "sec_comp";
     if (/^csrc_reduce_/.test(id)) return "csrc_reduce";
     if (/^csrc_do_/.test(id)) return "csrc_do";
+    if (/^sse_agree_/.test(id)) return "agree";
+    if (/^csrc_short_swing_/.test(id)) return "short";
     if (/^sse15_/.test(id)) return "sse15";
     if (/^sse8_/.test(id)) return "sse8";
     if (/^(csrc_op19_|acq_)/.test(id)) return "op19";

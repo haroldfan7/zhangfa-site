@@ -1,0 +1,189 @@
+name: Auto Sync Upstream Tools
+
+on:
+  repository_dispatch:
+    types: [upstream-tool-updated]
+  schedule:
+    # Daily fallback scan at 09:00 Asia/Shanghai (01:00 UTC)
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      tool_id:
+        description: "仅同步指定工具 ID（留空则扫描注册表中全部工具）"
+        required: false
+        default: ""
+      force:
+        description: "即使 SHA-256 指纹未变也强制重新同步"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: "sync-upstream-tools"
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: 扫描上游工具变更并自动发起同步 PR
+    runs-on: ubuntu-latest
+    steps:
+      - name: 校验 TOOL_SYNC_TOKEN 是否已配置
+        id: token_guard
+        env:
+          TOOL_SYNC_TOKEN: ${{ secrets.TOOL_SYNC_TOKEN }}
+        run: |
+          if [ -z "$TOOL_SYNC_TOKEN" ]; then
+            echo "::warning::未配置 Secret TOOL_SYNC_TOKEN，无法拉取上游私有工具仓库并触发自动合并 PR。请在仓库 Settings -> Secrets and variables -> Actions 添加 Fine-grained PAT。"
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              echo "configured=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: 检出主站仓库
+        if: steps.token_guard.outputs.configured == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.TOOL_SYNC_TOKEN }}
+
+      - name: 配置 Node.js
+        if: steps.token_guard.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: 安装主站依赖
+        if: steps.token_guard.outputs.configured == 'true'
+        run: npm ci
+
+      - name: 按注册表拉取上游仓库并执行指纹扫描与白名单同步
+        if: steps.token_guard.outputs.configured == 'true'
+        id: sync_tools
+        env:
+          TOOL_SYNC_TOKEN: ${{ secrets.TOOL_SYNC_TOKEN }}
+          DISPATCH_TOOL_ID: ${{ github.event.client_payload.tool_id || inputs.tool_id || '' }}
+          FORCE_SYNC: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          rm -rf .tmp-upstreams .tmp-sync-summary.json
+          mkdir -p .tmp-upstreams
+
+          AUTH_B64="$(printf 'x-access-token:%s' "$TOOL_SYNC_TOKEN" | base64 -w0)"
+          SOURCE_ARGS=()
+
+          while IFS=$'\t' read -r ID REPO BRANCH; do
+            if [ -n "$DISPATCH_TOOL_ID" ] && [ "$ID" != "$DISPATCH_TOOL_ID" ]; then
+              continue
+            fi
+            DEST=".tmp-upstreams/${ID}"
+            echo "[ci-sync] Cloning ${REPO}@${BRANCH} for tool '${ID}'..."
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${AUTH_B64}" \
+              clone --depth 1 --branch "$BRANCH" "https://github.com/${REPO}.git" "$DEST"
+            SOURCE_ARGS+=(--source-map "${ID}=${DEST}")
+          done < <(node -e '
+            const fs = require("fs");
+            const reg = JSON.parse(fs.readFileSync("config/tool-registry.json", "utf8"));
+            for (const t of reg.tools) {
+              console.log([t.id, t.repo, t.branch || "main"].join("\t"));
+            }
+          ')
+
+          if [ "${#SOURCE_ARGS[@]}" -eq 0 ]; then
+            echo "::error::No registered tool matched tool_id='${DISPATCH_TOOL_ID}'."
+            exit 1
+          fi
+
+          SYNC_CMD=(node scripts/sync-tools.mjs "${SOURCE_ARGS[@]}" --summary-file .tmp-sync-summary.json)
+          if [ -n "$DISPATCH_TOOL_ID" ]; then
+            SYNC_CMD+=(--tool "$DISPATCH_TOOL_ID")
+          fi
+          if [ "$FORCE_SYNC" = "true" ]; then
+            SYNC_CMD+=(--force)
+          fi
+
+          "${SYNC_CMD[@]}"
+
+          # Immediately remove upstream checkouts so private source docs never enter workspace
+          rm -rf .tmp-upstreams
+
+          CHANGED_COUNT="$(node -e 'const s = JSON.parse(require("fs").readFileSync(".tmp-sync-summary.json","utf8")); console.log(s.changedCount || 0);')"
+          CHANGED_IDS="$(node -e 'const s = JSON.parse(require("fs").readFileSync(".tmp-sync-summary.json","utf8")); console.log((s.changedTools || []).map(t => t.id).join(","));')"
+          PR_TITLE="$(node -e '
+            const s = JSON.parse(require("fs").readFileSync(".tmp-sync-summary.json","utf8"));
+            const parts = (s.changedTools || []).map(t => t.ruleBaseline ? `${t.id} (v${t.ruleBaseline})` : t.id);
+            console.log(`chore(tools): auto-sync ${parts.join(", ")}`);
+          ')"
+
+          echo "changed_count=${CHANGED_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "changed_ids=${CHANGED_IDS}" >> "$GITHUB_OUTPUT"
+          echo "pr_title=${PR_TITLE}" >> "$GITHUB_OUTPUT"
+
+      - name: 主站客观构建与合规门禁验证
+        if: steps.token_guard.outputs.configured == 'true' && steps.sync_tools.outputs.changed_count != '0'
+        run: npm run verify
+
+      - name: 自动创建或更新同步 PR 并启用自动合并
+        if: steps.token_guard.outputs.configured == 'true' && steps.sync_tools.outputs.changed_count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.TOOL_SYNC_TOKEN }}
+          DISPATCH_TOOL_ID: ${{ github.event.client_payload.tool_id || inputs.tool_id || '' }}
+          PR_TITLE: ${{ steps.sync_tools.outputs.pr_title }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Git working tree has no tracked changes after sync; skipping PR."
+            exit 0
+          fi
+
+          SYNC_BRANCH="chore/sync-tools-${DISPATCH_TOOL_ID:-all}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$SYNC_BRANCH"
+          git add -A
+          git commit -m "$PR_TITLE"
+          git push --force origin "HEAD:refs/heads/${SYNC_BRANCH}"
+
+          PR_BODY="$(node -e '
+            const fs = require("fs");
+            const s = JSON.parse(fs.readFileSync(".tmp-sync-summary.json", "utf8"));
+            const rows = (s.changedTools || []).map(t => {
+              const sha = t.sourceSha ? `\`${t.sourceSha.slice(0, 7)}\`` : "-";
+              const fp = `\`${t.fingerprint.slice(0, 12)}\``;
+              const bl = t.ruleBaseline ? `\`${t.ruleBaseline}\`` : "-";
+              return `| \`${t.id}\` | \`${t.repo}\` | ${sha} | ${bl} | ${fp} | ${t.reasons.join(", ")} |`;
+            }).join("\n");
+            console.log([
+              "## 自动扫描并同步上游工具产物",
+              "",
+              "| 工具 ID | 上游仓库 | 上游提交 | 识别规则基准 | 产物指纹 (SHA-256) | 触发原因 |",
+              "| :--- | :--- | :--- | :--- | :--- | :--- |",
+              rows,
+              "",
+              "- 已按白名单同步网页产物至 `public/sops/` 并注入站点导航与免责提示条",
+              "- 已重新打包离线下载包至 `public/downloads/`",
+              "- 已自动更新工具说明页 `updatedAt` / `ruleBaseline` 及 `config/tool-sync-state.json`",
+              "- 已通过 `npm run verify` 客观门禁校验",
+            ].join("\n"));
+          ')"
+
+          EXISTING_PR="$(gh pr list --base main --head "$SYNC_BRANCH" --state open --json url --jq '.[0].url')"
+          if [ -n "$EXISTING_PR" ]; then
+            PR_URL="$EXISTING_PR"
+            gh pr edit "$PR_URL" --title "$PR_TITLE" --body "$PR_BODY"
+            echo "Updated existing PR: $PR_URL"
+          else
+            PR_URL="$(gh pr create --base main --head "$SYNC_BRANCH" --title "$PR_TITLE" --body "$PR_BODY")"
+            echo "Created PR: $PR_URL"
+          fi
+
+          gh pr merge "$PR_URL" --auto --squash --delete-branch
+          echo "Enabled auto-merge for $PR_URL"

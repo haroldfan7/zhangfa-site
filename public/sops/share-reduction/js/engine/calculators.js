@@ -1,7 +1,7 @@
 /* ==========================================================================
  * 纯数学 / 日期 / 权益变动刻度说算账引擎 (js/engine/calculators.js)
  * 零 DOM 依赖、纯函数化，严格遵循 8.3 节 UMD / globalThis 双端封装契约
- * 法规基准：2026年7月（《第15号》第15/27条、《第8号》第9/28条、《第19号法律适用意见》）
+ * 法规基准：2026年12月（《第15号》第15/27条、《第8号》第9/28条、《第19号法律适用意见》）
  * ========================================================================== */
 (function (root, factory) {
   var exported = factory(root);
@@ -149,6 +149,9 @@
 
     var warnings = [];
     var legalQuota = 0;
+    var shareholderLegalQuota = null;
+    var accountAllocationRatio = null;
+    var allocationIncomplete = false;
     var deductRestricted = 0;
     var deductFree = 0;
     var excessQty = 0;
@@ -160,9 +163,32 @@
     var deductAuctionBought = 0;
 
     if (method === "auction" || method === "block_trade") {
-      var rate = method === "auction" ? 0.01 : 0.02;
-      var rawCap = Math.floor(totalShares * rate);
-      legalQuota = Math.max(0, rawCap - usedQuota90d);
+      var shareholderCap = Math.floor(totalShares / (method === "auction" ? 100 : 50));
+      shareholderLegalQuota = Math.max(0, shareholderCap - usedQuota90d);
+      legalQuota = shareholderLegalQuota;
+      if (p.isMultiAccount) {
+        var other = p.otherAccountsRestrictedShares;
+        var used = p.accountUsedQuota90d;
+        var usedMissing = used == null || String(used).trim() === "";
+        var accountUsed = usedMissing ? usedQuota90d : Number(used);
+        if (other == null || String(other).trim() === "" || !Number.isSafeInteger(Number(other)) || Number(other) < 0 ||
+            !Number.isSafeInteger(accountUsed) || accountUsed < 0 || accountUsed > usedQuota90d || !totalShares) {
+          allocationIncomplete = true;
+          isCompliant = false;
+          legalQuota = null;
+          warnings.push("【多账户分配资料不足】请补齐总股本和其他普通/信用账户（深市含托管单元）的受限无限售股份数，核实本户已用不超过股东合并已用。依《第15号》第27条第3款，当前不可确认本账户可执行额度。");
+        } else {
+          var current = ipo + classC;
+          var all = current + Number(other);
+          accountAllocationRatio = all ? current / all : 0;
+          // 按持股比例分配股东上限，整数除法避免临界值误差，再分别扣减已用数。
+          var accountCap = all ? Number(BigInt(shareholderCap) * BigInt(current) / BigInt(all)) : 0;
+          legalQuota = Math.min(shareholderLegalQuota, Math.max(0, accountCap - accountUsed));
+          if (usedMissing && usedQuota90d) warnings.push("本户已用未填，保守按股东合并已用全数扣减。");
+        }
+      } else {
+        warnings.push("【单账户口径提示·第27条第3款】如有多个普通/信用账户（深市含托管单元），请启用多账户模式，按受限无限售股份比例分配额度。");
+      }
 
       var restrictedPool = priceOrDividendRestricted ? 0 : (ipo + classC);
       var freePool = auctionBought + (priceOrDividendRestricted ? 0 : publicOffer);
@@ -172,18 +198,18 @@
       }
 
       // 1. 法定90日额度内优先扣减受限股（首发前 / C类）
-      deductRestricted = Math.min(sellQty, legalQuota, restrictedPool);
+      deductRestricted = allocationIncomplete ? 0 : Math.min(sellQty, legalQuota, restrictedPool);
       deductIpo = Math.min(deductRestricted, ipo);
       deductClassC = deductRestricted - deductIpo;
 
       // 2. 超出法定额度部分优先扣减非受限股
       var remSell = Math.max(0, sellQty - deductRestricted);
-      deductFree = Math.min(remSell, freePool);
+      deductFree = allocationIncomplete ? 0 : Math.min(remSell, freePool);
 
       deductAuctionBought = Math.min(deductFree, auctionBought);
       deductPublicOffer = Math.max(0, deductFree - deductAuctionBought);
 
-      excessQty = Math.max(0, sellQty - deductRestricted - deductFree);
+      excessQty = allocationIncomplete ? null : Math.max(0, sellQty - deductRestricted - deductFree);
       if (excessQty > 0) {
         isCompliant = false;
         warnings.push("【违规超额告警】拟减持数量超出可动用额度/可减池 " + excessQty + " 股，若强行卖出将构成超比例违规减持（可能触发责令购回及上缴价差）。");
@@ -191,7 +217,7 @@
       warnings.push("【筹划提示·第27条第4款】同一证券账户中仅持有单一来源股份的，其减持可不适用混合持股优先扣减顺序（深交所第18号第26条含托管单元）。");
     } else if (method === "agreement") {
       legalQuota = totalShares;
-      var minSingle = Math.ceil(totalShares * 0.05);
+      var minSingle = Math.ceil(totalShares / 20);
       var agreeFreePool = auctionBought + publicOffer;
       var agreeRestrictedPool = ipo + classC;
 
@@ -210,13 +236,17 @@
         isCompliant = false;
         warnings.push("【持股不足告警】拟协议转让数量超出账户总持股 " + excessQty + " 股。");
       }
-      if (totalShares > 0 && sellQty > 0 && sellQty < totalShares * 0.05) {
+      if (!totalShares || !sellQty) {
         isCompliant = false;
-        warnings.push("【协议转让比例不达标】单个受让方受让比例须 ≥ 公司总股本 5%（至少 " + minSingle + " 股）。");
+        warnings.push("协议转让比例待核查，请补录总股本和拟转让数量。");
+      } else if (sellQty < minSingle) {
+        isCompliant = false;
+        warnings.push("【协议转让比例不达标】单个受让方受让比例须 ≥ 公司总股本 5%（至少 " + minSingle + " 股）。同一实控人、实际控制关系或多方联合向单一受让方合计转让≥5%等情形须分别核查比例与价格例外。");
       }
       if (priceOrDividendRestricted) {
-        warnings.push("【渠道豁免提示】破发/破净/分红不达标仅阻断集中竞价与大宗交易，不阻断合法合规的协议转让。");
+        warnings.push("【渠道豁免提示】破发/破净/分红不达标不阻断合法协议转让。科创板询价另核第4号指引第5条。");
       }
+      warnings.push("常规协议转让均核《协议转让办理指引》第5、6条，逐一核查受让比例与签署日（非交易日顺延）大宗交易价格下限。大股东、特定股东还须核《第15号》第14条。");
       if (classC > 0) {
         warnings.push("【C类受让锁6月提醒】通过大宗或协议转让受让的受限股未满6个月的，不得再通过协议转让减持。");
       }
@@ -230,6 +260,10 @@
 
     return {
       legalQuota: legalQuota,
+      shareholderLegalQuota: shareholderLegalQuota,
+      accountLegalQuota: legalQuota,
+      accountAllocationRatio: accountAllocationRatio,
+      allocationIncomplete: allocationIncomplete,
       deductRestricted: deductRestricted,
       deductFree: deductFree,
       excessQty: excessQty,
@@ -257,7 +291,9 @@
   function calcOfficerQuota(params) {
     var p = params || {};
     var lastYearEndShares = toNonNegInt(p.lastYearEndShares);
-    var addedUnrestricted = toNonNegInt(p.addedUnrestricted);
+    var legacy = p.addedUnrestrictedBeforeBonus == null && p.addedUnrestrictedAfterBonus == null;
+    var addedBefore = toNonNegInt(legacy ? p.addedUnrestricted : p.addedUnrestrictedBeforeBonus);
+    var addedAfter = toNonNegInt(p.addedUnrestrictedAfterBonus);
     var addedRestricted = toNonNegInt(p.addedRestricted);
     var bonusRatio = toNonNegNum(p.bonusRatio);
     var soldBeforeBonus = toNonNegInt(p.soldBeforeBonus);
@@ -267,30 +303,43 @@
     var method = p.method || "auction";
 
     var notes = [];
-    var baseShares = lastYearEndShares + addedUnrestricted;
-    // ≤1000股豁免必须同时满足年初及新增后基数≤1000股
-    var isUnder1000Exempt = baseShares > 0 && baseShares <= 1000;
-
-    var preBonusMaxSellable = isUnder1000Exempt ? baseShares : Math.floor(baseShares * 0.25);
-    var unspentBeforeBonus = Math.max(0, preBonusMaxSellable - soldBeforeBonus);
-
-    // 权益分派仅对除权日尚未减持的剩余可转让额度同比例放大，严禁对已卖出股份重复放大
-    var amplifiedRemaining = Math.floor(unspentBeforeBonus * (1 + bonusRatio));
-    var maxSellable = soldBeforeBonus + amplifiedRemaining;
-    var remainingSellable = Math.max(0, amplifiedRemaining - soldAfterBonus);
-
+    var preBonusBase = lastYearEndShares + addedBefore;
+    var baseShares = preBonusBase + addedAfter;
+    var postBonusBase = preBonusBase + Math.floor(preBonusBase * bonusRatio) + addedAfter;
+    var isUnder1000Exempt = postBonusBase > 0 && postBonusBase <= 1000;
+    var postBonusAddedQuota = 0;
+    var maxSellable, excessSold;
+    if (!bonusRatio) {
+      maxSellable = isUnder1000Exempt ? baseShares : Math.floor(baseShares / 4);
+      excessSold = Math.max(0, soldBeforeBonus + soldAfterBonus - maxSellable);
+    } else {
+      var preCap = preBonusBase <= 1000 ? preBonusBase : Math.floor(preBonusBase / 4);
+      var effectiveSold = Math.min(soldBeforeBonus, preCap);
+      // 跨越千股门槛时不能把曾可一次清仓的全部持股放大成后续额度。
+      var carryCap = isUnder1000Exempt ? preCap : Math.floor(preBonusBase / 4);
+      var unspentBeforeBonus = Math.max(0, carryCap - effectiveSold);
+      var amplifiedRemaining = unspentBeforeBonus + Math.floor(unspentBeforeBonus * bonusRatio);
+      postBonusAddedQuota = isUnder1000Exempt ? addedAfter : Math.floor(addedAfter / 4);
+      var available = amplifiedRemaining + postBonusAddedQuota;
+      maxSellable = effectiveSold + available;
+      excessSold = soldBeforeBonus - effectiveSold + Math.max(0, soldAfterBonus - available);
+      notes.push("除权前基数 " + preBonusBase + " 股，剩余可转额度 " + unspentBeforeBonus +
+        " 股随送转调整为 " + amplifiedRemaining + " 股。除权后新增 " + addedAfter +
+        " 股未参与送转，增加额度 " + postBonusAddedQuota + " 股。");
+    }
+    // 历史超额不可由后续新增抵销，停止给出可执行额度。
+    var remainingSellable = excessSold ? 0 : Math.max(0, maxSellable - soldBeforeBonus - soldAfterBonus);
+    if (excessSold) {
+      notes.push("【违规超额减持告警】分阶段核算已超额 " + excessSold + " 股，剩余可用额度为 0 股。请立即停止减持并核查整改方案。");
+    }
     if (isUnder1000Exempt) {
-      notes.push("命中《第15号指引》第15条第3款：所持本公司股份基数（" + baseShares + "股）不超过1000股，可一次全部转让，不受25%比例限制。");
-    } else if (baseShares > 1000 && remainingSellable <= 1000 && remainingSellable > 0) {
-      notes.push("注意：年初及新增后总基数 > 1000 股时，即便卖出25%后剩余或当期可转额度 ≤ 1000 股，仍不可当年清仓高管锁定股。");
+      notes.push("《第15号》第15条规定，持股不超过1000股可一次全部转让，须核实一次性全部转让条件。");
+    } else if (postBonusBase > 1000 && (preBonusBase <= 1000 || remainingSellable <= 1000)) {
+      notes.push("送转或新增后总基数超过1000股，不可再适用一次清仓豁免。");
     }
 
     if (addedRestricted > 0) {
       notes.push("年内新增有限售条件股份 " + addedRestricted + " 股不计入当年可转让基数，将计入次年计算基数。");
-    }
-
-    if (bonusRatio > 0) {
-      notes.push("年内权益分派（每1股送转 " + bonusRatio + " 股）仅对除权日剩余未用额度（" + unspentBeforeBonus + " 股）同比例放大至 " + amplifiedRemaining + " 股，已于分派前卖出的 " + soldBeforeBonus + " 股不重复放大。");
     }
 
     var conservativeCap = remainingSellable;
@@ -305,6 +354,10 @@
 
     return {
       baseShares: baseShares,
+      preBonusBase: preBonusBase,
+      postBonusAddedQuota: postBonusAddedQuota,
+      excessSold: excessSold,
+      isCompliant: excessSold === 0,
       maxSellable: maxSellable,
       remainingSellable: remainingSellable,
       conservativeCap: conservativeCap,
@@ -443,15 +496,19 @@
     var alerts = [];
     var oneLotToleranceShares = 100; // 《上交所第8号指引》第28条：前后一手（±100股）
 
-    if (postRatio < preRatio - EPS) {
-      var maxInt = Math.floor(preRatio);
-      for (var m = maxInt; m >= 5; m -= 1) {
-        if (preRatio > m + EPS && postRatio <= m + EPS) {
-          crossed1Marks.push(m);
-          if (m % 5 === 0) {
-            crossed5Marks.push(m);
-          }
-        }
+    // 股数区间含两端。起点已在区间内时，不重复计算同一刻度。
+    var preShares = Math.round(totalShares * preRatio / 100);
+    var postShares = Math.round(totalShares * postRatio / 100);
+    if (!totalShares) {
+      alerts.push("未填写公司总股本，仅按比例初筛。请补录总股本复核《第8号》第28条前后一手（±100股）边界。");
+    }
+    for (var m = Math.min(100, Math.floor(preRatio)); m >= 5; m -= 1) {
+      var upper = Math.floor(totalShares * m / 100) + oneLotToleranceShares;
+      var entered = totalShares ? preShares > upper && postShares <= upper
+        : preRatio > m + EPS && postRatio <= m + EPS;
+      if (entered) {
+        crossed1Marks.push(m);
+        if (m % 5 === 0) crossed5Marks.push(m);
       }
     }
 
@@ -464,16 +521,10 @@
     if (!isPassiveExempt && !isAgreement && crossed5Marks.length > 0) {
       for (var ci = 0; ci < crossed5Marks.length; ci += 1) {
         var mark = crossed5Marks[ci];
-        var targetSharesAtStop = totalShares > 0 ? Math.round(totalShares * (mark / 100)) : null;
-        var minShares = targetSharesAtStop !== null ? Math.max(0, targetSharesAtStop - oneLotToleranceShares) : null;
-        var maxShares = targetSharesAtStop !== null ? (targetSharesAtStop + oneLotToleranceShares) : null;
-        // 二级市场严禁未披露直接穿透 5% 或 5% 整数倍；依《第8号》第28条保留前后一手(±100股)容差
-        var minAllowedRatio = (totalShares > 0 && minShares !== null)
-          ? (minShares / totalShares) * 100
-          : mark;
-        if (postRatio < minAllowedRatio - 1e-9) {
-          mustSplitOrder = true;
-        }
+        var targetSharesAtStop = totalShares ? totalShares * mark / 100 : null;
+        var minShares = totalShares ? Math.max(0, Math.ceil(targetSharesAtStop) - oneLotToleranceShares) : null;
+        var maxShares = totalShares ? Math.floor(targetSharesAtStop) + oneLotToleranceShares : null;
+        if (totalShares ? postShares < minShares : postRatio < mark - EPS) mustSplitOrder = true;
         splitStops.push({
           mark: mark,
           stopRatio: mark,

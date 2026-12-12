@@ -72,19 +72,32 @@
 
 3. **本地体检并推送**：运行 `npm run verify`（退出码 `0` 表示无死链、预算达标、合规字段齐全），随后 `git push` 自动上线。
 
-### 同步独立开发的外部工具模块（本地一键同步）
+### 同步独立开发的外部工具模块（云端自动扫描联动 + 本地一键同步）
 
-对于独立仓库迭代的工具模块（如旁侧目录 `../减持自动化项目/减持合规可视化系统`），站内已内置 `scripts/sync-tools.mjs` 同步脚本：
+本仓库通过 **`config/tool-registry.json`（工具注册表）** + **`config/tool-sync-state.json`（SHA-256 指纹状态）** + **`scripts/sync-tools.mjs`（扫描与白名单同步引擎）** 实现与上游独立工具仓库（如私有仓库 `haroldfan7/a-share-reduction-compliance`）的自动识别与安全同步：
 
-1. 在工具原仓库完成迭代并通过其自身测试后，切回本仓库根目录执行：
-   ```bash
-   npm run sync:tools
-   ```
-   脚本会自动完成三件事（不修改上游原仓库）：
-   - 剔除 `tests/` 与 `.DS_Store` 后同步网页运行文件至 `public/sops/share-reduction/`，并自动注入底部返回链接与免责提示条；
-   - 重新打包 Windows 11 离线可用压缩包至 `public/downloads/share-reduction-tool.zip`；
-   - 自动刷新 `content/tools/01-share-reduction.md` 的 `updatedAt` 日期（若不想改动日期可附加 `-- --no-date`；若源路径不同可附加 `-- --source /你的路径`）。
-2. 执行 `npm run verify` 确认门禁全绿，随后 `git add -A && git commit && git push` 即可同步上线。
+#### 1. 云端全自动更新（GitHub Actions 跨仓库事件联动，推荐）
+- **实时触发**：上游工具仓库合入 `main` 且改动涉及产品目录时，上游 `.github/workflows/notify-hub.yml` 在回归测试通过后自动发送 `repository_dispatch`（`upstream-tool-updated`）到本仓库。
+- **每日兜底巡检**：本仓库 `.github/workflows/sync-tools.yml` 每天北京时间 `09:00` 自动扫描注册表中的全部上游仓库，也可在 Actions 页面手动点击 `Run workflow`。
+- **白名单隔离与自动上线**：同步脚本仅按上游 `tool-manifest.json` 声明的白名单抽取纯前端产物并比对 SHA-256 指纹（上游私有文档/审计报告绝不会进入公开站）；检测到实质变更后自动刷新 `public/sops/`、`public/downloads/*.zip` 以及 `content/tools/*.md` 中的 `updatedAt` 与 `ruleBaseline`，通过 `npm run verify` 后自动提 PR、等待 `verify` 门禁变绿并自动合并部署至 GitHub Pages。
+- **一次性密钥配置（Fine-grained PAT）**：
+  1. 在 GitHub 生成一个 Fine-grained Personal Access Token，Repository access 仅勾选 `haroldfan7/zhangfa-site` 与所有已注册上游工具仓库（如 `haroldfan7/a-share-reduction-compliance`），权限仅授予 `Contents: Read and write` 与 `Pull requests: Read and write`。
+  2. 将该 Token 分别写入 **本仓库** 和 **上游工具仓库** 的 Actions Secret，名称统一为 **`TOOL_SYNC_TOKEN`**。
+
+#### 2. 本地一键扫描与同步
+```bash
+# 仅扫描识别上游变更（不写文件）
+npm run scan:tools
+
+# 按白名单同步产物、自动刷新 updatedAt 与 ruleBaseline，并更新指纹状态
+npm run sync:tools
+```
+（支持 `-- --tool <id>`、`-- --force`、`-- --no-date`、`-- --source-map <id>=<路径>`。）随后执行 `npm run verify` 确认门禁全绿并推送即可。
+
+#### 3. 未来接入新的外部工具项目（3 步）
+1. 在新工具仓库根目录放置 `tool-manifest.json`（声明 `id`、`entryDir`、`ruleBaseline`、`webIncludes`、`zipIncludes`）和 `.github/workflows/notify-hub.yml`；
+2. 在本仓库 `config/tool-registry.json` 追加一条工具映射，并在 `content/tools/` 新增对应工具说明页；
+3. 将该新仓库勾选进 `TOOL_SYNC_TOKEN` 的授权仓库列表并配置同名 Secret，后续即可全程自动扫描上线。
 
 ---
 

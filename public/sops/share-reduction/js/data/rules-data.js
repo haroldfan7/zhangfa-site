@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 六步合规流程节点、规则图谱与板块差异定义 (js/data/rules-data.js)
- * 唯一法律逻辑真值依据：《规则逻辑真值表与边界规范.md》v1.1
+ * 唯一法律逻辑真值依据：《规则逻辑真值表与边界规范.md》v1.3
  * 严格遵循 UMD / globalThis 双端封装契约
  * ========================================================================== */
 (function (root, factory) {
@@ -13,8 +13,8 @@
   "use strict";
 
   var RULES_DATA = {
-    versionDate: "2026年7月",
-    versionTag: "SSE MAIN · v2026.07",
+    versionDate: "2026年12月",
+    versionTag: "SSE MAIN · v2026.12",
 
     steps: [
       {
@@ -53,7 +53,7 @@
         name: "消极与禁止红线",
         shortTitle: "全渠道/分渠道阻断",
         desc: "排查内幕交易、短线交易、窗口期、立案处罚、退市、资金占用及破发/破净/分红不达标。",
-        statuteIds: ["sec_art44", "sec_art53", "sse15_art5", "sse15_art6", "sse15_art7", "sse15_art8", "sse15_art9", "sse8_art9", "sse_list_4_5_2"],
+        statuteIds: ["sec_art44", "csrc_short_swing_2026_art6", "sec_art53", "sse15_art5", "sse15_art6", "sse15_art7", "sse15_art8", "sse15_art9", "sse8_art9", "sse_list_4_5_2"],
         faqIds: ["faq_01", "faq_10", "faq_11", "faq_12", "faq_31"],
         caseIds: ["case_2025_pb_ipo_mixed"]
       },
@@ -63,7 +63,7 @@
         name: "减持方式与额度",
         shortTitle: "竞价/大宗/协议/特殊",
         desc: "按最严交集计算任意连续90日1%/2%、董高年度25%、协议≥5%及司法/赠与/ETF/询价分流。",
-        statuteIds: ["sse15_art12_13", "sse15_art14", "sse15_art15", "sse15_art21_26", "sse_star_4"],
+        statuteIds: ["sse15_art12_13", "sse15_art14", "sse_agree_guide_art5_6", "sse15_art15", "sse15_art21_26", "sse_star_4"],
         faqIds: ["faq_15", "faq_16", "faq_19", "faq_20", "faq_23", "faq_24"],
         caseIds: ["case_2025_block_no_predisclosure"]
       },
@@ -185,8 +185,8 @@
         label: "大股东离婚 / 组织终止 / 分立过出或过入方",
         shortLabel: "大股东离婚/分立分割方",
         category: "derived",
-        desc: "大股东因离婚、法人或非法人组织终止、公司分立分配股份的，须合并判定身份、持续共同遵守大股东及实控人规定，过户前商定并披露额度分配方案（未商定按持股比例）。",
-        statuteIds: ["sse15_art19_20"],
+        desc: "大股东因离婚、法人或非法人组织终止、公司分立分配股份的，须合并判定身份、按原身份持续共同遵守，原实控方续守第6、7条。后续大宗/协议减持受限股须核受让锁定，协议失格另核6个月延续义务。过户前商定并披露额度分配方案（未商定按持股比例）。",
+        statuteIds: ["sse15_art19_20", "sse15_art12_13", "sse15_art14", "sse15_art6", "sse15_art7", "sse_list_4_5_2"],
         faqIds: ["faq_13"],
         caseIds: ["case_2025_divorce_split"]
       },
@@ -445,9 +445,11 @@
         blockedMethods: ["auction", "block_trade", "agreement", "inquiry"],
         exemptSources: [],
         exemptIfPreDisclosed: false,
-        exceptionText: "涵括配偶、父母、子女及利用他人账户；依证监会责令购回违规减持股份的不适用短线交易。",
+        exemptSpecialScenarios: ["etf", "judicial_auction", "judicial_transfer", "gift", "exchangeable_bond"],
+        exceptionText: "合并核查配偶、父母、子女及他人账户。ETF认申赎、司法强制执行、捐赠等非交易行为、可交债换股及违规减持购回等依第6条核验，利用信息优势等谋取非法利益的除外。",
+        reviewNote: "【短线交易法定例外核查 · 2026年《关于短线交易监管的若干规定》第6条】仅就本次特殊处置核验。须确认不存在利用信息优势等谋取非法利益的情形，否则不予豁免。非法院强制执行的普通股票质押或两融违约自行平仓不适用司法强执例外。仍须按《第15号指引》第22至25条核查对应额度、披露与受让锁定。",
         summary: "大股东或董事、高管在买入后6个月内卖出（收益归公司所有）。",
-        statuteIds: ["sec_art44", "csrc_reduce_art29_30"],
+        statuteIds: ["sec_art44", "csrc_reduce_art29_30", "csrc_short_swing_2026_art6"],
         faqIds: ["faq_02"],
         caseIds: []
       },
@@ -570,12 +572,12 @@
         title: "上市公司被立案调查或处罚未满 6 个月",
         shortLabel: "公司立案处罚<6月",
         severity: "hard_block",
-        appliesToIdentities: ["controlling_shareholder", "director_officer", "concerted_party", "former_concerted_6m", "split_do"],
+        appliesToIdentities: ["controlling_shareholder", "director_officer", "concerted_party", "former_concerted_6m", "split_do", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "agreement", "inquiry"],
         exemptSources: [],
         exemptIfPreDisclosed: false,
-        exceptionText: "上市公司涉嫌证券期货违法犯罪被立案调查/侦查或处罚/刑罚未满6个月，约束控股股东/实控人及其一致行动人、在任董高及原实控人解除一致行动6个月内。",
+        exceptionText: "上市公司涉嫌证券期货违法犯罪被立案调查/侦查或处罚/刑罚未满6个月，约束控股股东/实控人及其一致行动人、在任董高及原实控人解除一致行动6个月内、原实控人分割方。",
         summary: "上市公司自身涉违法犯罪被立案或处罚未满6个月。",
         statuteIds: ["sse15_art6", "sse15_art9", "sse15_art16_18"],
         faqIds: ["faq_01", "faq_11"],
@@ -587,12 +589,12 @@
         title: "上市公司被交易所公开谴责未满 3 个月",
         shortLabel: "公司公开谴责<3月",
         severity: "hard_block",
-        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m"],
+        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "agreement", "inquiry"],
         exemptSources: [],
         exemptIfPreDisclosed: false,
-        exceptionText: "注：第9条董事高管红线不含“上市公司公开谴责”，仅约束控股股东/实控人及其一致行动人（含原实控人解除一致行动6个月内）。",
+        exceptionText: "注：第9条董事高管红线不含“上市公司公开谴责”，仅约束控股股东/实控人及其一致行动人（含原实控人解除一致行动6个月内及原实控人分割方）。",
         summary: "上市公司被交易所公开谴责未满3个月（第6条）。",
         statuteIds: ["sse15_art6", "sse15_art16_18"],
         faqIds: ["faq_11"],
@@ -604,7 +606,7 @@
         title: "上市公司可能触及重大违法强制退市情形",
         shortLabel: "重大违法退市风险",
         severity: "hard_block",
-        appliesToIdentities: ["controlling_shareholder", "director_officer", "concerted_party", "former_concerted_6m", "split_do"],
+        appliesToIdentities: ["controlling_shareholder", "director_officer", "concerted_party", "former_concerted_6m", "split_do", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "agreement", "inquiry"],
         exemptSources: [],
@@ -621,7 +623,7 @@
         title: "资金占用 / 违规担保未全部归还或解除",
         shortLabel: "资金占用/违规担保",
         severity: "hard_block",
-        appliesToIdentities: ["controlling_shareholder", "concerted_party"],
+        appliesToIdentities: ["controlling_shareholder", "concerted_party", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "agreement", "inquiry"],
         exemptSources: [],
@@ -638,12 +640,13 @@
         title: "分红不达标（近 3 年未分红或 < 年均净利 30%）",
         shortLabel: "分红不达标",
         severity: "conditional_block",
-        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m", "dropped_by_agreement_6m"],
+        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m", "dropped_by_agreement_6m", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "inquiry"],
         exemptSources: ["auction_bought"],
         exemptIfPreDisclosed: true,
-        exceptionText: "① 阻断集中竞价、大宗交易及科创板询价转让（不阻断合法协议转让）；② 集中竞价买入股豁免（公开发行取得股不豁免）；③ 竞价/大宗已按第10条合规预披露减持计划的除外。",
+        exemptPrePlanMethods: ["auction", "block_trade"],
+        exceptionText: "① 阻断集中竞价、大宗交易及科创板询价转让（不阻断合法协议转让）；② 集中竞价买入股豁免（公开发行取得股不豁免）；③ 竞价/大宗已按第10条合规预披露减持计划的除外，不豁免科创板询价转让。",
         summary: "最近3个已披露经审计年报年度未现金分红或累计低于年均归母净利润30%（负值年不计）。",
         statuteIds: ["sse15_art7", "sse15_art2", "sse15_art14", "sse15_art16_18", "sse_star_4"],
         faqIds: ["faq_06", "faq_11", "faq_12"],
@@ -652,16 +655,17 @@
       {
         id: "pb_below_1",
         ruleId: "R-RED-PB",
-        title: "破净（近 20 日任一日收盘价 < 每股净资产）",
+        title: "破净（年度末或最近一期末每股净资产）",
         shortLabel: "破净",
         severity: "conditional_block",
-        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m", "dropped_by_agreement_6m"],
+        appliesToIdentities: ["controlling_shareholder", "concerted_party", "former_concerted_6m", "dropped_by_agreement_6m", "split_major"],
         requiresControllerForDerived: true,
         blockedMethods: ["auction", "block_trade", "inquiry"],
         exemptSources: ["auction_bought"],
         exemptIfPreDisclosed: true,
-        exceptionText: "① 阻断集中竞价、大宗交易及科创板询价转让（协议转让仍可评估）；② 竞价买入股豁免（公开发行取得股不豁免）；③ 竞价/大宗已按第10条合规预披露计划的除外。",
-        summary: "最近20个交易日任一日向后复权收盘价低于最近一期每股归母净资产。",
+        exemptPrePlanMethods: ["auction", "block_trade"],
+        exceptionText: "① 阻断集中竞价、大宗交易及科创板询价转让（协议转让仍可评估）；② 竞价买入股豁免（公开发行取得股不豁免）；③ 竞价/大宗已按第10条合规预披露计划的除外，不豁免科创板询价转让。",
+        summary: "最近20个交易日任一日向后复权收盘价低于最近一个会计年度或者最近一期财务报告期末每股归母净资产（满足其一即触发破净）。",
         statuteIds: ["sse15_art7", "sse15_art2", "sse15_art14", "sse15_art16_18", "sse_star_4"],
         faqIds: ["faq_06", "faq_11", "faq_12"],
         caseIds: ["case_2025_pb_ipo_mixed"]
@@ -676,7 +680,8 @@
         blockedMethods: ["auction", "block_trade", "inquiry"],
         exemptSources: ["auction_bought"],
         exemptIfPreDisclosed: true,
-        exceptionText: "约束IPO时控股股东/实控人（或无实控人时≥5%第一大股东）及其一致行动人，失格后永久持续遵守；阻断竞价、大宗及科创板询价转让，竞价买入股及已按规预披露除外。",
+        exemptPrePlanMethods: ["auction", "block_trade"],
+        exceptionText: "约束IPO时控股股东/实控人（或无实控人时≥5%第一大股东）及其一致行动人，失格后永久持续遵守；阻断竞价、大宗及科创板询价转让，竞价买入股及按第10条合规预披露的竞价/大宗计划除外，不豁免科创板询价转让。",
         summary: "最近20个交易日任一日向后复权收盘价低于首发发行价（转板/重新上市按首日开盘参考价）。",
         statuteIds: ["sse15_art8", "csrc_reduce_art11", "sse_star_4"],
         faqIds: ["faq_12"],
@@ -738,8 +743,8 @@
         minPriceRatioStar: 0.80,
         preDisclosureDays: 0,
         transfereeLockMonths: 6,
-        deductionRule: "优先扣非受限股（受让未满6个月受限股不得协议转让）；仅大股东/特定股东适用单方≥5%及主板(含ST)≥90%/科创板≥80%底价",
-        statuteIds: ["sse15_art14", "sse15_art27"],
+        deductionRule: "优先扣非受限股（受让未满6个月受限股不得协议转让）；大股东/特定股东核第14条，全部股东另核办理指引第5、6条，常规单个受让方≥5%，底价按签署日大宗交易下限",
+        statuteIds: ["sse15_art14", "sse15_art27", "sse_agree_guide_art5_6"],
         faqIds: ["faq_15", "faq_18"],
         caseIds: []
       },
@@ -773,7 +778,8 @@
         ruleId: "R-SPC-JUD-MKT",
         name: "法院通过竞价/大宗强制执行",
         summary: "仍守竞价1%/大宗2%额度及大宗受让方锁6个月，但豁免15交易日预披露（改为收到执行通知后2个交易日内披露），且董高豁免25%限制。",
-        statuteIds: ["sse15_art21_26", "sse15_art15", "csrc_do_art9_13"],
+        shortSwingCheck: "第（五）项，须核实法院强制执行通知。",
+        statuteIds: ["csrc_short_swing_2026_art6", "sse15_art21_26", "sse15_art15", "csrc_do_art9_13"],
         faqIds: ["faq_19"],
         caseIds: []
       },
@@ -782,7 +788,8 @@
         ruleId: "R-SPC-JUD-XFER",
         name: "司法扣划 / 划转等非交易过户",
         summary: "参照协议转让规则，但豁免单个受让方≥5%和价格下限，董高豁免25%；特定/C类股过入方仍须锁定6个月，过出方失格或涉特定股续守第14条。",
-        statuteIds: ["sse15_art21_26", "sse15_art14"],
+        shortSwingCheck: "第（五）项，须核实扣划、划转是否属于司法强制执行。",
+        statuteIds: ["csrc_short_swing_2026_art6", "sse15_art21_26", "sse15_art14"],
         faqIds: ["faq_19"],
         caseIds: []
       },
@@ -791,7 +798,8 @@
         ruleId: "R-SPC-GIFT",
         name: "股份赠与（含赠与员工持股计划）",
         summary: "参照协议转让规则，豁免单个受让方≥5%和价格下限；受赠方锁定6个月，赠与人失格或涉特定股须续守第14条第2、3款。",
-        statuteIds: ["sse15_art21_26", "sse15_art14"],
+        shortSwingCheck: "第（五）项，须核实赠与是否属于捐赠等非交易行为。",
+        statuteIds: ["csrc_short_swing_2026_art6", "sse15_art21_26", "sse15_art14"],
         faqIds: ["faq_20", "faq_21"],
         caseIds: []
       },
@@ -800,7 +808,8 @@
         ruleId: "R-SPC-ETF",
         name: "以股份认购 / 申购 ETF 份额",
         summary: "视同集中竞价交易减持，占用任意连续90日1%竞价额度，须履行15个交易日预披露等全部竞价合规义务。",
-        statuteIds: ["sse15_art21_26", "sse15_art12_13"],
+        shortSwingCheck: "第（四）项，须核实ETF认购、申购凭证。",
+        statuteIds: ["csrc_short_swing_2026_art6", "sse15_art21_26", "sse15_art12_13"],
         faqIds: ["faq_23"],
         caseIds: []
       },
@@ -809,7 +818,8 @@
         ruleId: "R-SPC-EB",
         name: "可交换公司债券（EB）换股",
         summary: "适用《第15号指引》关于股东减持股份的相关规定，换股导致的减持须提前统筹额度与披露义务。",
-        statuteIds: ["sse15_art21_26"],
+        shortSwingCheck: "第（二）项，须核实可交换公司债券换股记录。",
+        statuteIds: ["csrc_short_swing_2026_art6", "sse15_art21_26"],
         faqIds: [],
         caseIds: []
       }
