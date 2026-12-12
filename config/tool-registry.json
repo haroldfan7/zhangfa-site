@@ -12,6 +12,18 @@
       "zipTargetPath": "public/downloads/share-reduction-tool.zip",
       "toolMarkdownPath": "content/tools/01-share-reduction.md",
       "backHref": "../../tools/01-share-reduction"
+    },
+    {
+      "id": "odi-compliance",
+      "repo": "haroldfan7/odi-compliance-tool",
+      "branch": "main",
+      "manifestPath": "tool-manifest.json",
+      "localFallbackRepoDir": "../ODI判断工具",
+      "defaultEntryDir": "odi-compliance",
+      "webTargetDir": "public/sops/odi-compliance",
+      "zipTargetPath": "public/downloads/odi-compliance-tool.zip",
+      "toolMarkdownPath": "content/tools/04-odi-compliance.md",
+      "backHref": "../../tools/04-odi-compliance"
     }
   ]
 }
