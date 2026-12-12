@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "tools": {
     "odi-compliance": {
-      "fingerprint": "59fc68f9ae04d843f5235437c37dcbc509297640e3708f40512e0fe7fcdd456d",
+      "fingerprint": "c74650edc63ea2fdcbb2120c39f248f52fa8a2e9cd68ead753bf482779d01722",
       "ruleBaseline": "2026.12",
-      "sourceSha": "e812c2f97c85fbfa489cb622accca2cb0a7af814",
+      "sourceSha": "15f4f1f674f8f2eeac27b5607ee02ffe9d9769e3",
       "syncedAt": "2026-12-13"
     },
     "share-reduction": {
