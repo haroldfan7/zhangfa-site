@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 多重身份叠加合规推理引擎 (js/engine/rule-engine.js)
- * 唯一法律逻辑真值依据：《规则逻辑真值表与边界规范.md》v1.1
+ * 唯一法律逻辑真值依据：《规则逻辑真值表与边界规范.md》v1.3
  * 零 DOM 依赖、纯函数化，严格遵循 8.3 节 UMD / globalThis 双端封装契约
  * ========================================================================== */
 (function (root, factory) {
@@ -193,13 +193,27 @@
 
     var triggeredRedLines = [];
     var hardBlocks = [];
-    var conditionalBlocks = [];
+    var secondaryConditionalBlocks = [];
+    var inquiryConditionalBlocks = [];
     var redWarnings = [];
+    var shortSwingReview = "";
+    var spcMeta = findById(rules.specialScenarios, state.specialScenario);
 
-    var hasMarketPlannedMethod = state.plannedMethods.length === 0 ||
-      hasItem(state.plannedMethods, "auction") ||
-      hasItem(state.plannedMethods, "block_trade") ||
-      state.specialScenario === "etf";
+    // 特殊处置先确定实际渠道，身份、额度与披露使用同一组渠道。
+    var allChannels = ["auction", "block_trade", "agreement"];
+    if (state.board === "sse_star") {
+      allChannels.push("inquiry");
+    }
+    var targetMethods = state.plannedMethods.length > 0 ? state.plannedMethods : allChannels;
+    var channelResults = {};
+    var specialTransfer = state.specialScenario === "judicial_transfer" || state.specialScenario === "gift";
+    if (specialTransfer) targetMethods = ["agreement"];
+    if (state.specialScenario === "etf") targetMethods = ["auction"];
+    if (state.specialScenario === "judicial_auction") {
+      targetMethods = targetMethods.filter(function (m) { return m === "auction" || m === "block_trade"; });
+      if (!targetMethods.length) targetMethods = ["auction", "block_trade"];
+    }
+    var hasMarketPlannedMethod = hasItem(targetMethods, "auction") || hasItem(targetMethods, "block_trade");
     var concertedAppliesToController = isController || state.concertedWithController;
 
     for (var ri = 0; ri < effectiveRedLineIds.length; ri += 1) {
@@ -219,7 +233,8 @@
             applies = true;
           }
         }
-        if (hasItem(ats, "split_major") && isSplitMajor) applies = true;
+        if (hasItem(ats, "split_major") && isSplitMajor &&
+            (!rl.requiresControllerForDerived || state.formerWasController || isController)) applies = true;
         if (hasItem(ats, "ipo_controller") && isIpoCtrl) applies = true;
         if (hasItem(ats, "dropped_below_5_90d") && isDropped90d && hasMarketPlannedMethod) {
           applies = true;
@@ -227,10 +242,6 @@
         if (hasItem(ats, "former_concerted_6m") && isFormerConcerted6m) {
           if (!rl.requiresControllerForDerived || state.formerWasController) {
             applies = true;
-          }
-          // 第6条（co_case_6m, co_censure_3m, major_delisting）在解除一致行动6个月内仅当 formerWasController===true 生效
-          if ((rl.id === "co_case_6m" || rl.id === "co_censure_3m" || rl.id === "major_delisting") && !state.formerWasController) {
-            applies = false;
           }
         }
         if (hasItem(ats, "dropped_by_agreement_6m") && isDroppedAgree6m && state.formerWasController) {
@@ -257,24 +268,36 @@
 
       // 校验是否被 hasPreDisclosedPlan 豁免（第7/8条）
       var exemptedByPrePlan = Boolean(rl.exemptIfPreDisclosed && state.hasPreDisclosedPlan);
+      var reviewShortSwing = rl.id === "short_swing" && hasItem(rl.exemptSpecialScenarios, state.specialScenario);
+      if (reviewShortSwing) {
+        shortSwingReview = rl.reviewNote + spcMeta.name + "适用" + spcMeta.shortSwingCheck;
+      }
       var entry = {
         id: rl.id,
         ruleId: rl.ruleId,
         title: rl.title,
-        severity: rl.severity,
-        blockedMethods: exemptedByPrePlan ? [] : (rl.blockedMethods || []).slice(),
+        severity: reviewShortSwing ? "warning" : rl.severity,
+        exemptedBySpecialScenario: reviewShortSwing,
+        blockedMethods: reviewShortSwing ? [] : (rl.blockedMethods || []).filter(function (method) {
+          return (method !== "inquiry" || state.board === "sse_star") &&
+            !(exemptedByPrePlan && hasItem(rl.exemptPrePlanMethods, method));
+        }),
+        annotation: reviewShortSwing ? "（依2026年短线交易规定第6条核查豁免，须确认无利用信息优势谋取非法利益）" :
+          exemptedByPrePlan ? "（仅竞价/大宗已预披露除外，不豁免科创板询价）" : "",
         exemptSources: (rl.exemptSources || []).slice(),
         exemptedByPrePlan: exemptedByPrePlan,
         exceptionText: rl.exceptionText,
-        summary: rl.summary
+        summary: reviewShortSwing ? spcMeta.shortSwingCheck : rl.summary
       };
       triggeredRedLines.push(entry);
       collectRefs(rl);
 
-      if (rl.severity === "hard_block") {
+      if (rl.severity === "conditional_block" && hasItem(entry.blockedMethods, "inquiry")) inquiryConditionalBlocks.push(entry);
+      if (entry.severity === "hard_block") {
         hardBlocks.push(entry);
-      } else if (rl.severity === "conditional_block" && !exemptedByPrePlan) {
-        conditionalBlocks.push(entry);
+      } else if (entry.severity === "conditional_block" &&
+                 (hasItem(entry.blockedMethods, "auction") || hasItem(entry.blockedMethods, "block_trade"))) {
+        secondaryConditionalBlocks.push(entry);
       } else {
         redWarnings.push(entry);
       }
@@ -282,17 +305,16 @@
 
     // 检查是否存在可走的非受限股份（集中竞价买入股 / 非大股东非受限股）vs 受限/公开发行股
     var onlyAuctionBought = state.shareSources.length > 0 && hasAuctionBought && !hasIpoPre && !hasClassC && !hasPublicOffer;
-    var unlockedBlockedByCond = conditionalBlocks.length > 0 &&
+    var unlockedBlockedByCond = secondaryConditionalBlocks.length > 0 &&
       (state.shareSources.length === 0 || hasItem(unlockedSources, "ipo_pre") || hasItem(unlockedSources, "class_c") || hasItem(unlockedSources, "public_offer"));
     var unlockedHasEscapeSource = hasItem(unlockedSources, "auction_bought") || hasItem(unlockedSources, "non_spec_po_incentive");
 
     // 计算各减持渠道结论
-    var allChannels = ["auction", "block_trade", "agreement"];
-    if (state.board === "sse_star") {
-      allChannels.push("inquiry");
-    }
-    var targetMethods = state.plannedMethods.length > 0 ? state.plannedMethods : allChannels;
-    var channelResults = {};
+    var transferRatio = !state.isPassiveDilution && state.preRatio !== null && state.postRatio !== null &&
+      state.preRatio > state.postRatio ? state.preRatio - state.postRatio : null;
+    var agreementBelowMin = false;
+    var agreementCheck = "";
+    if (!specialTransfer && hasItem(targetMethods, "agreement")) uniquePush(triggeredRuleIds, "R-AGREE-GUIDE");
 
     for (var ci = 0; ci < allChannels.length; ci += 1) {
       var ch = allChannels[ci];
@@ -321,16 +343,16 @@
         } else if (lockedSourcesMap.ipo_pre) {
           chStatus = "blocked";
           reasons.push("首发前股份尚在法定限售期（含科创板未盈利3完整年度），不可通过询价转让减持。");
-        } else if (conditionalBlocks.length > 0) {
+        } else if (inquiryConditionalBlocks.length > 0) {
           chStatus = "blocked";
-          for (var cbi = 0; cbi < conditionalBlocks.length; cbi += 1) {
-            reasons.push("[" + conditionalBlocks[cbi].ruleId + "] " + conditionalBlocks[cbi].title + "阻断科创板控股股东/实控人询价转让通道（《科创板4号指引》）。");
+          for (var cbi = 0; cbi < inquiryConditionalBlocks.length; cbi += 1) {
+            reasons.push("[" + inquiryConditionalBlocks[cbi].ruleId + "] " + inquiryConditionalBlocks[cbi].title + "阻断询价转让（《科创板4号指引》第5条，竞价/大宗预披露不豁免科创板询价）。");
           }
         }
       } else if (state.shareSources.length > 0 && unlockedSources.length === 0) {
         chStatus = "blocked";
         reasons.push("所持全部股份来源均处于对应法定限售期内，暂不可转让。");
-      } else if (conditionalBlocks.length > 0 && (ch === "auction" || ch === "block_trade")) {
+      } else if (secondaryConditionalBlocks.length > 0 && (ch === "auction" || ch === "block_trade")) {
         if (onlyAuctionBought) {
           chStatus = "open";
           reasons.push("集中竞价买入股份依法豁免破发/破净/分红不达标限制（《第15号》第2条）。");
@@ -339,8 +361,8 @@
           reasons.push("首发前/C类/公开发行取得股份被破发/破净/分红不达标阻断；仅未限售的集中竞价买入股份可依法卖出。");
         } else if (unlockedBlockedByCond) {
           chStatus = "blocked";
-          for (var cb = 0; cb < conditionalBlocks.length; cb += 1) {
-            reasons.push("[" + conditionalBlocks[cb].ruleId + "] " + conditionalBlocks[cb].title + "阻断二级市场竞价/大宗通道");
+          for (var cb = 0; cb < secondaryConditionalBlocks.length; cb += 1) {
+            reasons.push("[" + secondaryConditionalBlocks[cb].ruleId + "] " + secondaryConditionalBlocks[cb].title + "阻断二级市场竞价/大宗通道");
           }
         } else if (lockedSources.length > 0) {
           chStatus = "partial";
@@ -351,9 +373,28 @@
         reasons.push("部分股份处于对应限售期，仅未限售来源股份（如公开发行取得/竞价买入）可依法减持。");
       }
 
-      if (ch === "agreement" && (chStatus === "open" || chStatus === "partial")) {
-        if (conditionalBlocks.length > 0) {
-          reasons.push("破发/破净/分红不达标不阻断合法合规的协议转让通道（大股东/特定股东须满足单方≥5%且价格达标）。");
+      if (shortSwingReview && chStatus !== "blocked") {
+        if (!hasItem(targetMethods, ch)) {
+          chStatus = "blocked";
+          reasons.push("常规买卖仍受短线交易限制，本次特殊处置例外不延伸至其他渠道。");
+        } else {
+          reasons.push("短线交易例外待核查，仅限本次特殊处置。");
+        }
+      }
+      if (ch === "agreement" && chStatus !== "blocked") {
+        if (specialTransfer) {
+          reasons.push("司法扣划/赠与按非交易过户处理，豁免单个受让方5%及价格下限。");
+        } else {
+          agreementBelowMin = transferRatio !== null && transferRatio < mMeta.minSingleTransfereeRatio * 100 - 1e-9;
+          if (agreementBelowMin) {
+            chStatus = "blocked";
+            agreementCheck = "拟协议转让 " + Number(transferRatio.toFixed(9)) + "%，未达到《上交所协议转让办理指引》第5、6条常规单个受让方≥5%门槛。实际控制关系、同一实控人或多方联合向单一受让方合计转让≥5%等情形须另核，分别确认比例与价格例外。";
+          } else if (transferRatio === null) {
+            agreementCheck = "拟转让比例待核查，请补录减持前后比例，确认单个受让方≥5%及价格下限或适用例外。";
+          } else {
+            agreementCheck = "拟转让总比例已达5%，仍须逐一核实单个受让方受让比例及价格下限。";
+          }
+          reasons.push(agreementCheck);
         }
         if (hasItem(state.lockups, "lock_recv_6m")) {
           reasons.push("注意：大宗/协议受让未满6个月的受限股不得再通过协议转让减持。");
@@ -373,11 +414,6 @@
     var needsQuota90d =
       (hasActiveMajorTrack && (hasIpoPre || hasClassC || state.shareSources.length === 0)) ||
       (isSpecific && hasIpoPre);
-    if (isFormerConcerted6m || isDropped90d || isDroppedAgree6m) {
-      if (hasIpoPre || hasClassC || state.shareSources.length === 0) {
-        needsQuota90d = true;
-      }
-    }
     var needsOfficer25 = (isOfficerActive || isOfficerEarlyAfter6m) &&
       state.specialScenario !== "judicial_auction" &&
       state.specialScenario !== "judicial_transfer";
@@ -420,17 +456,12 @@
       combinedExpression = "科创板核心技术人员限售期满4年内每年 ≤ 上市时首发前总数25%（可累积）";
     }
 
-    var appliesAgree14_1 = !isGuide15Inapplicable && (isMajor || isSpecific || isFormerConcerted6m || isDropped90d || isDroppedAgree6m || isSplitMajor);
-    var agreementPriceFloor = state.board === "sse_star"
-      ? "≥ 协议签署日前一交易日收盘价 80%（科创板）"
-      : "≥ 协议签署日前一交易日收盘价 90%（含主板ST/*ST股，2026年7月6日起涨跌幅已统一为10%）";
-
-    var agreementMinSingleText = "不适用《第15号》第14条第1款（无需满足单方≥5%及大宗价格下限）";
-    if (appliesAgree14_1) {
-      agreementMinSingleText = (state.specialScenario === "judicial_transfer" || state.specialScenario === "gift")
-        ? "豁免单个受让方≥5%及价格下限（司法扣划/赠与）"
-        : ("单个受让方受让比例 ≥5%；转让价格 " + agreementPriceFloor);
-    }
+    var appliesAgree14_1 = !isGuide15Inapplicable && (hasActiveMajorTrack || isSpecific);
+    var agreementPriceFloor = state.board === "sse_star" ? "科创板通常为前收盘价80%" : "主板含ST通常为前收盘价90%";
+    var agreementMinSingleText = specialTransfer ? "豁免单个受让方≥5%及价格下限（司法扣划/赠与）" :
+      (appliesAgree14_1 ? "适用《第15号》第14条第1款，另核" : "不适用《第15号》第14条第1款，仍须遵守") +
+      "《上交所协议转让办理指引》第5、6条。常规单个受让方≥5%，价格不低于协议签署日（非交易日顺延至次一交易日）大宗交易下限（" +
+      agreementPriceFloor + "）。同一实控人等比例例外与价格例外分别核查。";
 
     var quotas = {
       needsQuota90d: needsQuota90d,
@@ -444,40 +475,33 @@
     };
 
     // 信息披露与合规义务聚合
-    var majorNeedsPreByMethod = (hasItem(targetMethods, "auction") || hasItem(targetMethods, "block_trade") || state.specialScenario === "etf");
     var majorSourceRequiresPre = hasIpoPre || hasEffectiveClassC || state.shareSources.length === 0;
-    var majorPreTrack = (isMajor || isFormerConcerted6m || isDropped90d || isDroppedAgree6m || isSplitMajor) && majorSourceRequiresPre;
+    var majorPreTrack = hasActiveMajorTrack && majorSourceRequiresPre;
     var officerPreTrack = isOfficerActive; // 在任董高(含董高离婚分割方)即使全部卖竞价买入股也不豁免15交易日预披露！
 
     var requiresPreDisclosure15TD =
       !isGuide15Inapplicable &&
       state.specialScenario !== "judicial_auction" &&
-      majorNeedsPreByMethod &&
+      hasMarketPlannedMethod &&
       (majorPreTrack || officerPreTrack);
 
-    // 非法院强制执行但涉及司法扣划/赠与也不走竞价大宗15日预披露
-    if (state.specialScenario === "judicial_transfer" || state.specialScenario === "gift") {
-      requiresPreDisclosure15TD = false;
-    }
-
     var courtForce2TDNotice = state.specialScenario === "judicial_auction" &&
-      (isMajor || isOfficerActive || isFormerConcerted6m || isDropped90d || isDroppedAgree6m || isSplitMajor || isSplitDO) &&
-      (hasItem(targetMethods, "auction") || hasItem(targetMethods, "block_trade"));
+      (hasActiveMajorTrack || isOfficerActive) && hasMarketPlannedMethod;
 
     // 协议转让受让方6个月锁定 & 出让方6个月失格余威（大股东仅卖竞价买入/公开发行股时豁免第14条第2、3款 -> T13；非大股东C类不再是C类 -> Q6）
     var hasRestrictedTransferSource = hasIpoPre || hasEffectiveClassC || state.shareSources.length === 0;
     var specialTransferTriggersLock6m = hasIpoPre || hasEffectiveClassC || isDroppedAgree6m || isFormerConcerted6m || state.shareSources.length === 0;
     var transfereeLock6m =
       !isGuide15Inapplicable &&
-      ((hasItem(targetMethods, "block_trade") && (isMajor || isSpecific || isDropped90d || isDroppedAgree6m || isFormerConcerted6m) && hasRestrictedTransferSource) ||
-       (hasItem(targetMethods, "agreement") && (isMajor || isSpecific || isDropped90d || isDroppedAgree6m || isFormerConcerted6m) && hasRestrictedTransferSource) ||
+      ((hasItem(targetMethods, "block_trade") && (hasActiveMajorTrack || isSpecific) && hasRestrictedTransferSource) ||
+       (hasItem(targetMethods, "agreement") && (hasActiveMajorTrack || isSpecific) && hasRestrictedTransferSource) ||
        (hasItem(targetMethods, "inquiry") && state.board === "sse_star") ||
        ((state.specialScenario === "judicial_transfer" || state.specialScenario === "gift") && specialTransferTriggersLock6m));
 
     var agreementExit6mTail =
       !isGuide15Inapplicable &&
       hasItem(targetMethods, "agreement") &&
-      isMajor &&
+      (isMajor || isSplitMajor) &&
       hasRestrictedTransferSource;
 
     // 刻度说检查（直接复用 Calculators.checkTickRule）
@@ -517,11 +541,14 @@
     };
 
     var timelineSteps = [];
+    if (spcMeta && state.specialScenario === "exchangeable_bond") {
+      timelineSteps.push({ phase: "事前", ruleId: spcMeta.ruleId, text: spcMeta.summary });
+    }
     if (obligations.notifyBoardSecretary) {
       timelineSteps.push({ phase: "事前", ruleId: "R-DISC-SECRETARY", text: "董事、高管买卖前须书面通知董事会秘书核查重大事项与合规性（《第8号》第4条）。" });
     }
     if (isSplitMajor) {
-      timelineSteps.push({ phase: "事前", ruleId: "R-ID-SPLIT-MAJ", text: "大股东离婚/终止/分立过户前须商定并披露减持额度分配方案（未商定按持股比例）；过户后各方持续共同遵守。" });
+      timelineSteps.push({ phase: "事前", ruleId: "R-ID-SPLIT-MAJ", text: "大股东离婚/终止/分立过户前须商定并披露减持额度分配方案（未商定按持股比例）；过户后各方持续共同遵守。" + (state.formerWasController || isController ? "原实控方还须共同遵守第6、7条并核查资金占用与违规担保。" : "") });
     }
     if (isSplitDO) {
       timelineSteps.push({ phase: "事前", ruleId: "R-ID-SPLIT-DO", text: "董高离婚分割股份应及时披露情况；过出方、过入方在原定任期及届满后6个月内各自每年≤25%并持续共同遵守董高减持规定。" });
@@ -532,14 +559,14 @@
       timelineSteps.push({ phase: "事前", ruleId: "R-SPC-JUD-MKT", text: "法院通过竞价/大宗强执：豁免 15 交易日预披露，收到相关执行通知后 2 个交易日内披露。" });
     } else if (!isGuide15Inapplicable && isSpecific && hasItem(targetMethods, "auction") && !isMajor && !isOfficerActive) {
       timelineSteps.push({ phase: "事前", ruleId: "R-SRC-SPEC-IPO", text: "单纯特定股东减持首发前股份法定无需提前 15 个交易日预披露（提示核查 IPO 是否作过自愿预披露承诺）。" });
-    } else if (!isGuide15Inapplicable && hasItem(targetMethods, "agreement") && !hasItem(targetMethods, "auction") && !hasItem(targetMethods, "block_trade")) {
+    } else if (!specialTransfer && !isGuide15Inapplicable && hasItem(targetMethods, "agreement") && !hasItem(targetMethods, "auction") && !hasItem(targetMethods, "block_trade")) {
       timelineSteps.push({ phase: "事前", ruleId: "R-CH-AGREE", text: "仅通过协议转让减持不适用第10条 15 个交易日预披露，按协议转让业务指引及权益变动规则履行披露。" });
     }
 
     if (tickResult && (tickResult.crossed5Marks.length > 0 || tickResult.crossed1Marks.length > 0)) {
       timelineSteps.push({
         phase: "事中",
-        ruleId: tickResult.crossed5Marks.length > 0 ? "R-TICK-5-MULT" : "R-TICK-1-MULT",
+        ruleId: !tickResult.crossed5Marks.length ? "R-TICK-1-MULT" : (tickResult.crossed5Marks[0] === 5 ? "R-TICK-5-FIRST" : "R-TICK-5-MULT"),
         text: tickResult.reportType + "；" + tickResult.haltPeriodText
       });
     }
@@ -551,14 +578,15 @@
       timelineSteps.push({ phase: "事后", ruleId: "R-DISC-DO-2D", text: "在任董事、高管所持本公司股份发生变动后 2 个交易日内通过公司在上交所网站披露。" });
     }
     if (obligations.transfereeLock6m) {
-      timelineSteps.push({ phase: "事后", ruleId: "R-LOCK-RECV6M", text: "受让方（大宗/协议/司法扣划/赠与/科创板询价）受让后 6 个月内不得减持所受让股份。" });
+      timelineSteps.push({ phase: "事后", ruleId: "R-LOCK-RECV6M", text: isSplitMajor && !specialTransfer && (hasItem(targetMethods, "block_trade") || hasItem(targetMethods, "agreement"))
+        ? "分割后，后续大宗交易/协议转让的受让方在受让后 6 个月内不得减持所受让的受限股份。该锁定不适用于分割过户本身。"
+        : "大宗/协议/司法扣划/赠与/科创板询价的适用受让方受让后 6 个月内不得减持所受让股份。" });
     }
     if (obligations.agreementExit6mTail) {
       timelineSteps.push({ phase: "事后", ruleId: "R-ID-AGREE-6M", text: "若因协议转让导致不再具有大股东身份，失格后 6 个月内须继续遵守第10–13条（原实控人还须续守第7条破净/分红限制）。" });
     }
 
     // 板块差异与特殊场景 refs
-    var spcMeta = findById(rules.specialScenarios, state.specialScenario);
     collectRefs(spcMeta);
 
     var starAlerts = [];
@@ -588,7 +616,7 @@
         } else if (sd.id === "szse_custody_unit" && (isMajor || isSpecific)) {
           szseDiffs.push(sd);
           collectRefs(sd);
-        } else if (sd.id === "szse_transition" && (isSplitMajor || isSplitDO || state.specialScenario === "judicial_auction" || conditionalBlocks.length > 0)) {
+        } else if (sd.id === "szse_transition" && (isSplitMajor || isSplitDO || state.specialScenario === "judicial_auction" || secondaryConditionalBlocks.length > 0)) {
           szseDiffs.push(sd);
           collectRefs(sd);
         } else if (sd.id === "szse_term_art" && isDO) {
@@ -600,17 +628,22 @@
 
     // 实务核查提示（R-PRACTICE-NOTE）
     var practiceNotes = [];
+    if (shortSwingReview) practiceNotes.push(shortSwingReview);
+    var selectedAgreementCheck = channelResults.agreement.selected ? agreementCheck : "";
+    if (selectedAgreementCheck) practiceNotes.push("【协议转让办理核验】" + agreementCheck);
     if (isDO || isSplitDO) {
       practiceNotes.push("【监事会过渡期核查】2025年证监会/上交所指引已删除“监事”，若目标公司尚未修改章程仍设监事会或涉原监事离任未满6个月，仍须依新《公司法》第160条核查上市1年、离职半年及25%限制。");
     }
     if (isOfficerEarlyAfter6m || isOfficerExpired) {
-      practiceNotes.push("【公开承诺优先原则】董高离职后虽免除法定窗口期与预披露义务，但若IPO/定增时作过未届满的延长锁定期或预披露承诺，承诺效力优先于法定解除。");
+      practiceNotes.push("【公开承诺优先原则】原董高身份本身的窗口期与预披露要求已解除。" +
+        (requiresPreDisclosure15TD ? "大股东身份仍须提前 15 个交易日预披露。" : "") +
+        "仍须核查IPO、定增等未届满的锁定期与预披露承诺。");
     }
-    if (hasItem(effectiveRedLineIds, "self_fine_unpaid") || hasItem(effectiveRedLineIds, "fund_guarantee")) {
+    if (hardBlocks.some(function (line) { return line.id === "self_fine_unpaid" || line.id === "fund_guarantee"; })) {
       practiceNotes.push("【专项资金闭环例外】涉罚没款未缴清或资金占用/违规担保，如拟适用“减持资金专项用于缴纳罚没款/清偿解除”例外，须与监管沟通并落实专项资金闭环监管。");
     }
     if (state.hasPreDisclosedPlan && triggeredRedLines.some(function (r) { return r.exemptedByPrePlan; })) {
-      practiceNotes.push("【预披露时点核验·第10条】存在破发/破净/分红不达标等不得减持情形时不得新披露减持计划；仅在相关情形发生前已依法按第10条合规预披露计划的，方可适用豁免。");
+      practiceNotes.push("【预披露时点核验·第10条】存在破发/破净/分红不达标等不得减持情形时不得新披露减持计划；仅在相关情形发生前已依法按第10条合规预披露计划的，仅豁免对应竞价/大宗计划，不豁免科创板询价转让。");
     }
     if (isController && !isIpoCtrl && hasItem(state.redLinesTriggered, "ipo_underwater")) {
       practiceNotes.push("【破发主体核验】您勾选了“破发”但未勾选“IPO时控股股东/实控人及一致行动人”。如该主体确为IPO时实控方，请同步勾选以触发《第15号》第8条永久破发约束。");
@@ -621,7 +654,7 @@
     if (isConcerted && !isController && state.concertedWithController) {
       practiceNotes.push("【实控人一致行动人核查】当前按“控股股东/实际控制人的一致行动人”从严激活第6、7条及资金占用红线；若仅关联一般大股东，请在左侧取消勾选子项。");
     }
-    if (hasItem(targetMethods, "agreement") && onlyAuctionBought && isMajor) {
+    if (!specialTransfer && hasItem(targetMethods, "agreement") && onlyAuctionBought && isMajor) {
       practiceNotes.push("【竞价买入股协议转让边界·T13】大股东协议转让全部为集中竞价买入股时，仍须遵守第14条第1款（单个受让方≥5%、价格下限比照大宗），但豁免第14条第2、3款（受让方不锁6个月、出让方失格不触发6个月余威）。");
     }
 
@@ -653,16 +686,65 @@
       verdictSummary = isOfficerExpired
         ? "原董事、高管已实际离任满6个月且原定任期届满已满6个月，且非大股东/IPO实控方/不减持首发前股，解除第15号指引专项限制（仅核查公开承诺及内幕交易底线）。"
         : "持股 <5% 非大股东且非在任/余威期董高，减持定增/股权激励/员工持股定增等非首发前股份，不适用《第15号指引》（仅守限售期、内幕交易及公开承诺）。";
-    } else if (anyBlockedOrPartial || conditionalBlocks.length > 0 || (tickResult && tickResult.mustSplitOrder)) {
+    } else if (anyBlockedOrPartial || secondaryConditionalBlocks.length > 0 || (tickResult && tickResult.mustSplitOrder)) {
       verdictLevel = "conditional";
       verdictTitle = "附条件分化通行：部分通道受阻或须拆单/分源执行";
-      verdictSummary = conditionalBlocks.length > 0
-        ? ("命中 [" + conditionalBlocks.map(function (x) { return x.ruleId; }).join(", ") + "]，二级市场竞价/大宗受限（仅竞价买入股可豁免），但合法合规的协议转让通道仍可评估。")
-        : "拟减持路径涉及限售股分化或触及权益变动 5% 整数倍刻度，须按混合扣减顺序或先拆单停牌披露后执行。";
-    } else if (isOfficerEarlyAfter6m) {
+      verdictSummary = secondaryConditionalBlocks.length > 0
+        ? ("命中 [" + secondaryConditionalBlocks.map(function (x) { return x.ruleId; }).join(", ") + "]，二级市场竞价/大宗受限（仅竞价买入股可豁免），协议转让须另核办理条件。")
+        : "请按渠道核对阻断原因与限售范围，分别执行可用路径的额度和披露要求。";
+    } else if (isOfficerEarlyAfter6m && needsOfficer25 && !hasActiveMajorTrack && !isSpecific && !isIpoCtrl && !isTechCore) {
       verdictLevel = "conditional";
       verdictTitle = "提前离职余威期：仅保留年度 25% 比例限制";
       verdictSummary = "已离职满6个月且仍在原定任期届满后6个月内，仅须遵守每年不超过所持股份25%的限制；窗口期、短线交易、15日预披露及2日变动申报均不强制适用（仍须核查公开承诺）。";
+    }
+
+    if (selectedAgreementCheck && (agreementBelowMin || (transferRatio === null && targetMethods.length === 1))) {
+      if (allBlocked && agreementBelowMin) {
+        verdictTitle = targetMethods.length === 1 ? "协议转让未达常规5%门槛" : "所选渠道均受阻，协议转让不足5%";
+        verdictSummary = agreementCheck;
+      } else if (!allBlocked) {
+        verdictLevel = "conditional";
+        verdictTitle = agreementBelowMin ? "协议转让不足5%，其他渠道分别核验" : "协议转让办理条件待核查";
+        verdictSummary = agreementCheck;
+      }
+    }
+    if (selectedAgreementCheck && transferRatio === null && targetMethods.length > 1) {
+      verdictSummary += "协议转让比例与底价尚待核查。";
+    }
+    if (channelResults.inquiry && channelResults.inquiry.selected && inquiryConditionalBlocks.length) {
+      verdictSummary += "科创板询价转让受阻，竞价/大宗预披露不豁免询价禁令。";
+    }
+
+    if (tickResult && tickResult.mustHalt) {
+      if (verdictLevel === "pass" || verdictLevel === "exempt") {
+        verdictLevel = "conditional";
+        verdictTitle = "触及权益变动刻度，须报告并暂停买卖";
+        verdictSummary = tickResult.haltPeriodText;
+      } else {
+        verdictSummary += tickResult.mustSplitOrder ? "二级市场须先拆单并暂停买卖。" : "同时须报告并暂停买卖。";
+      }
+    }
+
+    if (isOfficerEarlyAfter6m && (hasActiveMajorTrack || isSpecific || isIpoCtrl || isTechCore)) {
+      if (verdictLevel === "pass") {
+        verdictLevel = "conditional";
+        verdictTitle = "提前离职后仍有其他身份，须并行核查";
+        verdictSummary = "";
+      }
+      verdictSummary += "原董高身份的窗口期、短线交易和2个交易日变动申报要求已解除。" +
+        (needsOfficer25 ? "原定任期及届满后6个月内仍守年度25%上限。" : "本次司法强执豁免董高年度25%上限。") +
+        "叠加身份后适用 " + quotas.combinedExpression + "。" +
+        (requiresPreDisclosure15TD ? "仍须提前 15 个交易日预披露，实施完毕或区间届满后 2 个交易日内公告结果。"
+          : courtForce2TDNotice ? "收到法院执行通知后 2 个交易日内披露。" : "按对应渠道核查披露义务。");
+    }
+
+    if (shortSwingReview) {
+      if (verdictLevel === "pass" || verdictLevel === "exempt") {
+        verdictLevel = "conditional";
+        verdictTitle = "短线交易例外待核查";
+        verdictSummary = "";
+      }
+      verdictSummary += "须核实" + spcMeta.name + "符合第6条例外，且无利用信息优势等谋取非法利益的情形。";
     }
 
     // 4 格实时 KPI
@@ -671,8 +753,13 @@
     if (channelResults.auction && channelResults.auction.status === "blocked" && (!channelResults.block_trade || channelResults.block_trade.status === "blocked")) {
       secStatus = "BLOCKED";
       secTone = "danger";
-    } else if ((channelResults.auction && channelResults.auction.status === "partial") || conditionalBlocks.length > 0 || (tickResult && tickResult.mustSplitOrder)) {
+    } else if ((channelResults.auction && channelResults.auction.status === "partial") || secondaryConditionalBlocks.length > 0 || (tickResult && tickResult.mustSplitOrder)) {
       secStatus = "PARTIAL";
+      secTone = "warn";
+    }
+
+    if (shortSwingReview && secStatus === "OPEN") {
+      secStatus = "CHECK";
       secTone = "warn";
     }
 
@@ -695,18 +782,21 @@
     var agreeStatus = channelResults.agreement ? channelResults.agreement.status : "blocked";
     var agreeKpi = "BLOCKED";
     var agreeTone = "danger";
-    if (agreeStatus === "open") {
-      if (!appliesAgree14_1) {
-        agreeKpi = "OPEN (NO 5% LIMIT)";
-      } else {
-        agreeKpi = state.specialScenario === "judicial_transfer" || state.specialScenario === "gift" ? "OPEN (EXEMPT 5%)" : "OPEN ≥5%";
-      }
-      agreeTone = "ok";
+    if (agreementBelowMin) {
+      agreeKpi = "BLOCKED (<5%)";
+    } else if (agreeStatus === "open") {
+      agreeKpi = specialTransfer ? "OPEN (EXEMPT 5%)" : (transferRatio === null ? "CHECK ≥5%" : "OPEN ≥5%");
+      agreeTone = !specialTransfer && transferRatio === null ? "warn" : "ok";
     } else if (agreeStatus === "partial") {
       agreeKpi = "PARTIAL";
       agreeTone = "warn";
     }
 
+    if (shortSwingReview && agreeStatus === "open") {
+      agreeKpi = "CHECK";
+      agreeTone = "warn";
+    }
+    channelResults.agreement.indicator = agreeKpi;
     var preKpi = obligations.requiresPreDisclosure15TD
       ? "T - 15 TD"
       : (obligations.courtForce2TDNotice ? "2 TD NOTICE" : (obligations.officerChange2TD ? "POST 2 TD" : "EXEMPT"));
@@ -724,12 +814,14 @@
       step1_identity: state.identities.length > 0 ? "active" : "inactive",
       step2_lockup: (hasAllSharesLockup || hasRestrictedSourceLockup) ? "block" : (state.identities.length > 0 ? "pass" : "inactive"),
       step3_sources: state.shareSources.length > 0 ? (isGuide15Inapplicable ? "pass" : "active") : "inactive",
-      step4_prohibitions: hardBlocks.length > 0 ? "block" : (conditionalBlocks.length > 0 ? "block" : (redWarnings.length > 0 ? "warn" : "pass")),
-      step5_methods: allBlocked ? "block" : (anyBlockedOrPartial ? "warn" : "pass"),
-      step5_auction: channelResults.auction ? (channelResults.auction.status === "blocked" ? "block" : (channelResults.auction.status === "partial" ? "warn" : "pass")) : "inactive",
-      step5_block: channelResults.block_trade ? (channelResults.block_trade.status === "blocked" ? "block" : (channelResults.block_trade.status === "partial" ? "warn" : "pass")) : "inactive",
-      step5_agreement: channelResults.agreement ? (channelResults.agreement.status === "blocked" ? "block" : (channelResults.agreement.status === "partial" ? "warn" : "pass")) : "inactive",
-      step5_special: state.specialScenario !== "none" ? "active" : "inactive",
+      step4_prohibitions: hardBlocks.length > 0 ? "block" : (secondaryConditionalBlocks.length > 0 ? "block" : (redWarnings.length > 0 ? "warn" : "pass")),
+      step5_methods: allBlocked ? "block" : (anyBlockedOrPartial || shortSwingReview || (selectedAgreementCheck && transferRatio === null) ? "warn" : "pass"),
+      step5_auction: channelResults.auction ? (channelResults.auction.status === "blocked" ? "block" : (channelResults.auction.status === "partial" || shortSwingReview ? "warn" : "pass")) : "inactive",
+      step5_block: channelResults.block_trade ? (channelResults.block_trade.status === "blocked" ? "block" : (channelResults.block_trade.status === "partial" || shortSwingReview ? "warn" : "pass")) : "inactive",
+      step5_agreement: channelResults.agreement ? (channelResults.agreement.status === "blocked" ? "block" : (agreeTone === "warn" ? "warn" : "pass")) : "inactive",
+      step5_special: channelResults.inquiry && channelResults.inquiry.selected
+        ? (channelResults.inquiry.status === "blocked" ? "block" : "pass")
+        : (shortSwingReview ? "warn" : state.specialScenario !== "none" ? "active" : "inactive"),
       step6_disclosure: (tickResult && tickResult.mustSplitOrder) ? "block" : (timelineSteps.length > 0 ? "warn" : "pass")
     };
 
@@ -763,7 +855,7 @@
     lines.push("# A股上市公司股份减持合规性初步核查意见（底稿）");
     lines.push("");
     lines.push("- **适用板块**：" + (state.board === "sse_star" ? "上交所科创板（已启用科创板特殊规则）" : "上交所主板") + (state.showSzseDiff ? "（附深交所第18号指引差异提示）" : ""));
-    lines.push("- **法规基准**：2026年7月（对齐新《公司法》、证监会2025年修正规章、《上交所第15号》《第8号》指引及2026年7月6日主板ST股10%涨跌幅调整）");
+    lines.push("- **法规基准**：" + RULES_DATA.versionDate + "（含短线交易规定和协议转让办理指引，对齐新《公司法》、证监会2025年修正规章、《上交所第15号》《第8号》指引及2026年7月6日主板ST股10%涨跌幅调整）");
     lines.push("- **综合合规结论**：**" + res.verdictTitle + "**");
     lines.push("- **结论摘要**：" + res.verdictSummary);
     lines.push("- **命中规则编号**：`" + (res.triggeredRuleIds.join("`, `") || "NONE") + "`");
@@ -780,7 +872,7 @@
     var chKeys = Object.keys(res.channelResults);
     for (var ci = 0; ci < chKeys.length; ci += 1) {
       var cr = res.channelResults[chKeys[ci]];
-      lines.push("  - " + cr.name + "：`[" + cr.status.toUpperCase() + "]` " + (cr.reasons.join("；") || "常规合规可执行"));
+      lines.push("  - " + cr.name + "：`[" + cr.status.toUpperCase() + "]` " + (cr.reasons.join("；") || "按适用额度和信披要求核验"));
     }
     lines.push("");
 
@@ -792,7 +884,7 @@
       }
       for (var ri = 0; ri < res.triggeredRedLines.length; ri += 1) {
         var rl = res.triggeredRedLines[ri];
-        lines.push("- **[" + rl.ruleId + "] " + rl.title + "**" + (rl.exemptedByPrePlan ? "（已合规预披露除外）" : "") + "：" + rl.exceptionText);
+        lines.push("- **[" + rl.ruleId + "] " + rl.title + "**" + rl.annotation + "：" + rl.summary + rl.exceptionText);
       }
       lines.push("");
     }
@@ -827,7 +919,7 @@
       lines.push("");
     }
 
-    lines.push("> 特别声明：本底稿系依据截至2026年7月公开法规规则自动生成的初步合规核查辅助意见，不构成亦不能替代监管部门的正式监管意见或执业律师结合全套原始档案出具的正式法律意见书。");
+    lines.push("> 特别声明：本底稿系依据截至" + RULES_DATA.versionDate + "公开法规规则自动生成的初步合规核查辅助意见，不构成亦不能替代监管部门的正式监管意见或执业律师结合全套原始档案出具的正式法律意见书。");
     return lines.join("\n");
   }
 

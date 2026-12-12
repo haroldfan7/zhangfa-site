@@ -35,3 +35,7 @@ pnpm-debug.log*
 .idea/
 *.swp
 *.swo
+
+# Automated Tool Sync Temporary Checkouts
+.tmp-upstreams/
+.tmp-sync-summary.json

@@ -61,10 +61,6 @@
     var rules = root.RULES_DATA || {};
     var presets = root.PRESETS_DATA || [];
     var matchedPreset = getMatchedPresetId(state);
-    var activeRedIds = (evalResult && Array.isArray(evalResult.triggeredRedLines))
-      ? evalResult.triggeredRedLines.map(function (r) { return r.id; })
-      : [];
-
     var html = [];
 
     // 预设场景选择器
@@ -117,7 +113,7 @@
         var stages = [
           { v: "active", l: "在任期（守25%+窗口期+预披露+2日申报）" },
           { v: "resign_within_6m", l: "实际离任未满6个月（全额禁售含新增）" },
-          { v: "early_resign_after_6m", l: "提前离职满6月～原任期+6月（仅守25%）" },
+          { v: "early_resign_after_6m", l: "提前离职满6月～原任期+6月（董高年度25%）" },
           { v: "expired", l: "原定任期届满且实际离任均满6个月（解除）" }
         ];
         for (var si = 0; si < stages.length; si += 1) {
@@ -132,9 +128,9 @@
         html.push('<label class="check-row"><input type="checkbox" id="wb-concerted-ctrl"' + (state.concertedWithController !== false ? ' checked' : '') + '><span>关联方为控股股东 / 实际控制人（共同遵守第6、7条）</span></label>');
       }
 
-      // 解除一致行动/协议失格原身份子开关
-      if (hasItem(state.identities, "former_concerted_6m") || hasItem(state.identities, "dropped_by_agreement_6m")) {
-        html.push('<label class="check-row"><input type="checkbox" id="wb-former-ctrl"' + (state.formerWasController ? ' checked' : '') + '><span>原身份为控股股东 / 实际控制人（余威适用第7条）</span></label>');
+      // 解除一致行动、协议失格与大股东分割的原身份
+      if (hasItem(state.identities, "former_concerted_6m") || hasItem(state.identities, "dropped_by_agreement_6m") || hasItem(state.identities, "split_major")) {
+        html.push('<label class="check-row"><input type="checkbox" id="wb-former-ctrl"' + (state.formerWasController ? ' checked' : '') + '><span>原身份为控股股东 / 实际控制人（分割、解除一致行动续守第6、7条，协议失格续守第7条）</span></label>');
       }
 
       // 特定股东自动推导提示
@@ -186,12 +182,13 @@
       for (var ri = 0; ri < reds.length; ri += 1) {
         var rd = reds[ri];
         var rdChecked = hasItem(state.redLinesTriggered, rd.id);
-        var rdActiveHit = activeRedIds.indexOf(rd.id) !== -1;
+        var hit = findById(evalResult && evalResult.triggeredRedLines, rd.id);
         var rdCls = "opt";
         var rdPrefix = "";
         var rdTip = rd.title + "：" + rd.summary;
-        if (rdActiveHit) {
-          rdCls = "opt err";
+        if (hit) {
+          rdCls = hit.severity === "warning" || !hit.blockedMethods.length ? "opt on" : "opt err";
+          rdTip += hit.annotation;
           rdPrefix = "● ";
         } else if (rdChecked) {
           rdCls = "opt err-inactive";
@@ -201,7 +198,7 @@
         html.push('<button type="button" class="' + rdCls + '" data-group="redLinesTriggered" data-val="' + escHtml(rd.id) + '" title="' + escHtml(rdTip) + '">' + rdPrefix + escHtml(rd.shortLabel || rd.title) + '</button>');
       }
       html.push('</div>');
-      html.push('<label class="check-row"><input type="checkbox" id="wb-pre-disclosed"' + (state.hasPreDisclosedPlan ? ' checked' : '') + '><span>破发/破净/分红不达标前已合规预披露减持计划</span></label>');
+      html.push('<label class="check-row"><input type="checkbox" id="wb-pre-disclosed"' + (state.hasPreDisclosedPlan ? ' checked' : '') + '><span>破发/破净/分红不达标前已按第10条合规预披露竞价/大宗减持计划（不豁免科创板询价）</span></label>');
     }
     html.push('</div>');
 
@@ -215,6 +212,8 @@
         var mt = methods[mi];
         if (mt.starOnly && state.board !== "sse_star") continue;
         var mtOn = hasItem(state.plannedMethods, mt.id);
+        var channel = evalResult && evalResult.channelResults[mt.id];
+        if (channel && state.specialScenario && state.specialScenario !== "none") mtOn = channel.selected;
         html.push('<button type="button" class="opt' + (mtOn ? ' on' : '') + '" data-group="plannedMethods" data-val="' + escHtml(mt.id) + '" title="' + escHtml(mt.deductionRule || mt.name) + '">' + escHtml(mt.name) + '</button>');
       }
       html.push('</div>');
@@ -236,8 +235,8 @@
     html.push('<div class="sec-head" data-sec="sec6"><span class="sec-title">[06] 权益变动与刻度说</span><span class="sec-mini-btn">' + (collapsedSections.sec6 ? '展开' : '收起') + '</span></div>');
     if (!collapsedSections.sec6) {
       html.push('<div class="inline-inputs">');
-      html.push('<div><label style="font-size:10.5px;color:var(--text-muted)">减持前(%)</label><input id="wb-pre-ratio" class="term-input mono" type="number" step="0.1" min="0" max="100" placeholder="如 6.2" value="' + (state.preRatio !== null ? state.preRatio : '') + '"></div>');
-      html.push('<div><label style="font-size:10.5px;color:var(--text-muted)">减持后(%)</label><input id="wb-post-ratio" class="term-input mono" type="number" step="0.1" min="0" max="100" placeholder="如 4.9" value="' + (state.postRatio !== null ? state.postRatio : '') + '"></div>');
+      html.push('<div><label style="font-size:10.5px;color:var(--text-muted)">减持前(%)</label><input id="wb-pre-ratio" class="term-input mono" type="number" step="any" min="0" max="100" placeholder="如 6.2" value="' + (state.preRatio !== null ? state.preRatio : '') + '"></div>');
+      html.push('<div><label style="font-size:10.5px;color:var(--text-muted)">减持后(%)</label><input id="wb-post-ratio" class="term-input mono" type="number" step="any" min="0" max="100" placeholder="如 4.9" value="' + (state.postRatio !== null ? state.postRatio : '') + '"></div>');
       html.push('</div>');
       html.push('<div style="margin-top:6px;"><label style="font-size:10.5px;color:var(--text-muted)">公司总股本(股，用于前后一手±100股)</label><input id="wb-total-shares" class="term-input mono" type="number" min="1" step="10000" placeholder="如 100000000" value="' + (state.totalShares !== null && state.totalShares !== undefined ? state.totalShares : '') + '"></div>');
       html.push('<label class="check-row"><input type="checkbox" id="wb-passive-dilution"' + (state.isPassiveDilution ? ' checked' : '') + '><span>因公司增发/转股/减资导致被动稀释</span></label>');
@@ -271,8 +270,8 @@
     if (noRedBtn) {
       noRedBtn.addEventListener("click", function (e) {
         e.stopPropagation();
-        bus.setState({ redLinesTriggered: [], lockups: [] });
-        bus.showToast("已清空全部限售期与红线勾选");
+        bus.setState({ redLinesTriggered: [], hasPreDisclosedPlan: false });
+        bus.showToast("已清空第4步全部红线勾选（已保留第2步法定/承诺限售）");
       });
     }
 
@@ -400,13 +399,13 @@
     // 针对 Step 5 子节点映射到对应 method / specialScenario
     if (nodeId === "step5_auction") {
       var mAuc = findById(rules.methods || [], "auction");
-      if (mAuc) { sIds = mAuc.statuteIds || []; fIds = mAuc.faqIds || []; cIds = mAuc.caseIds || []; }
+      if (mAuc) { sIds = mAuc.statuteIds.slice(); fIds = mAuc.faqIds.slice(); cIds = mAuc.caseIds.slice(); }
     } else if (nodeId === "step5_block") {
       var mBlk = findById(rules.methods || [], "block_trade");
-      if (mBlk) { sIds = mBlk.statuteIds || []; fIds = mBlk.faqIds || []; cIds = mBlk.caseIds || []; }
+      if (mBlk) { sIds = mBlk.statuteIds.slice(); fIds = mBlk.faqIds.slice(); cIds = mBlk.caseIds.slice(); }
     } else if (nodeId === "step5_agreement") {
       var mAgr = findById(rules.methods || [], "agreement");
-      if (mAgr) { sIds = mAgr.statuteIds || []; fIds = mAgr.faqIds || []; cIds = mAgr.caseIds || []; }
+      if (mAgr) { sIds = mAgr.statuteIds.slice(); fIds = mAgr.faqIds.slice(); cIds = mAgr.caseIds.slice(); }
     } else if (nodeId === "step5_special") {
       sIds = ["sse15_art21_26", "sse_star_4"];
       fIds = ["faq_19", "faq_20", "faq_21", "faq_23"];
@@ -472,6 +471,14 @@
       }).join("") + '</div>');
     }
     html.push('</div>');
+
+    if (evalResult.triggeredRedLines.length) {
+      html.push('<div class="info-block"><h4>红线与例外核查</h4><ul class="mono-list">');
+      evalResult.triggeredRedLines.forEach(function (line) {
+        html.push('<li>' + escHtml(line.title + line.annotation + " · " + line.summary) + '</li>');
+      });
+      html.push('</ul></div>');
+    }
 
     // 刻度说预警
     if (evalResult.tickResult && (evalResult.tickResult.crossed5Marks.length > 0 || evalResult.tickResult.crossed1Marks.length > 0 || evalResult.tickResult.alerts.length > 0)) {
@@ -639,7 +646,7 @@
     html.push('<div class="memo-meta">');
     html.push('<span><strong>核查日期：</strong>' + escHtml(today) + '</span>');
     html.push('<span><strong>适用板块：</strong>' + (state.board === "sse_star" ? "上海证券交易所科创板" : "上海证券交易所主板") + '</span>');
-    html.push('<span><strong>法规基准：</strong>2026年7月（《第15号》《第8号》指引、第19号意见及2026年7月6日主板ST 10%涨跌幅调整）</span>');
+    html.push('<span><strong>法规基准：</strong>' + escHtml(rules.versionDate) + '（含短线交易规定、协议转让办理指引、《第15号》《第8号》指引、第19号意见及2026年7月6日主板ST 10%涨跌幅调整）</span>');
     html.push('</div>');
     html.push('<div class="memo-meta" style="margin-top:4px;">');
     html.push('<span><strong>股东身份画像：</strong>' + escHtml(identityNames) + '</span>');
@@ -665,7 +672,7 @@
       }
       for (var ri = 0; ri < ev.triggeredRedLines.length; ri += 1) {
         var rl = ev.triggeredRedLines[ri];
-        html.push('<tr><td><span class="memo-tag">' + escHtml(rl.ruleId) + '</span></td><td>' + escHtml(rl.title) + (rl.exemptedByPrePlan ? '（已预披露除外）' : '') + '</td><td>' + escHtml(rl.exceptionText) + '</td></tr>');
+        html.push('<tr><td><span class="memo-tag">' + escHtml(rl.ruleId) + '</span></td><td>' + escHtml(rl.title) + escHtml(rl.annotation) + '</td><td>' + escHtml(rl.summary + rl.exceptionText) + '</td></tr>');
       }
       html.push('</tbody></table>');
     }
@@ -676,7 +683,7 @@
     var chKeys = Object.keys(ev.channelResults || {});
     for (var ci = 0; ci < chKeys.length; ci += 1) {
       var cr = ev.channelResults[chKeys[ci]];
-      html.push('<tr><td>' + escHtml(cr.name) + '</td><td><span class="memo-tag">' + escHtml(cr.status.toUpperCase()) + '</span></td><td>' + escHtml(cr.reasons.join("；") || "常规合规可执行") + '</td></tr>');
+      html.push('<tr><td>' + escHtml(cr.name) + '</td><td><span class="memo-tag">' + escHtml(cr.status.toUpperCase()) + '</span></td><td>' + escHtml(cr.reasons.join("；") || "按适用额度和信披要求核验") + '</td></tr>');
     }
     html.push('<tr><td>叠加最严额度</td><td><span class="memo-tag">QUOTA</span></td><td>' + escHtml(ev.quotas.combinedExpression) + '；' + escHtml(ev.quotas.agreementMinSingle) + '</td></tr>');
     html.push('</tbody></table></div>');
@@ -718,7 +725,7 @@
     }
     html.push('</ul></div>');
 
-    html.push('<div class="memo-disclaimer">特别声明：本核查底稿基于《上交所上市公司股份增减持规则理解一本通（2025年7月修订）》及截至2026年7月现行有效法律法规整理生成，对规则与情形的选取和解读均不代表、亦不能取代监管部门的正式监管政策或监管意见；正式项目实施前请结合公司章程、IPO/再融资公开承诺文件及最新交易日历由执业律师复核确认。</div>');
+    html.push('<div class="memo-disclaimer">特别声明：本核查底稿基于《上交所上市公司股份增减持规则理解一本通（2025年7月修订）》及截至' + escHtml(rules.versionDate) + '现行有效法律法规整理生成，对规则与情形的选取和解读均不代表、亦不能取代监管部门的正式监管政策或监管意见；正式项目实施前请结合公司章程、IPO/再融资公开承诺文件及最新交易日历由执业律师复核确认。</div>');
 
     sheet.innerHTML = html.join("");
     if (typeof root.print === "function") {
